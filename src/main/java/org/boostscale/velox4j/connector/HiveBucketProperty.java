@@ -29,6 +29,16 @@ public class HiveBucketProperty extends ISerializable {
   private final List<String> bucketedBy;
   private final List<Type> bucketedTypes;
   private final List<HiveSortingColumn> sortedBy;
+  private final int numUniqueKeyColumns;
+
+  public HiveBucketProperty(
+      Kind kind,
+      int bucketCount,
+      List<String> bucketedBy,
+      List<Type> bucketedTypes,
+      List<HiveSortingColumn> sortedBy) {
+    this(kind, bucketCount, bucketedBy, bucketedTypes, sortedBy, 0);
+  }
 
   @JsonCreator
   public HiveBucketProperty(
@@ -36,12 +46,14 @@ public class HiveBucketProperty extends ISerializable {
       @JsonProperty("bucketCount") int bucketCount,
       @JsonProperty("bucketedBy") List<String> bucketedBy,
       @JsonProperty("bucketedTypes") List<Type> bucketedTypes,
-      @JsonProperty("sortedBy") List<HiveSortingColumn> sortedBy) {
+      @JsonProperty("sortedBy") List<HiveSortingColumn> sortedBy,
+      @JsonProperty("numUniqueKeyColumns") int numUniqueKeyColumns) {
     this.kind = kind;
     this.bucketCount = bucketCount;
     this.bucketedBy = bucketedBy;
     this.bucketedTypes = bucketedTypes;
     this.sortedBy = sortedBy;
+    this.numUniqueKeyColumns = numUniqueKeyColumns;
   }
 
   @JsonGetter("kind")
@@ -67,6 +79,11 @@ public class HiveBucketProperty extends ISerializable {
   @JsonGetter("sortedBy")
   public List<HiveSortingColumn> getSortedBy() {
     return sortedBy;
+  }
+
+  @JsonGetter("numUniqueKeyColumns")
+  public int getNumUniqueKeyColumns() {
+    return numUniqueKeyColumns;
   }
 
   public enum Kind {
