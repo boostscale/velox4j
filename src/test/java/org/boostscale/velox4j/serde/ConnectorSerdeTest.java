@@ -112,7 +112,33 @@ public class ConnectorSerdeTest {
   @Test
   public void testHiveBucketProperty() {
     final HiveBucketProperty hiveBucketProperty = SerdeTests.newSampleHiveBucketProperty();
+    Assert.assertEquals(0, hiveBucketProperty.getNumUniqueKeyColumns());
     SerdeTests.testISerializableRoundTrip(hiveBucketProperty);
+  }
+
+  @Test
+  public void testHiveBucketPropertyWithUniqueKeyColumns() {
+    final HiveBucketProperty sample = SerdeTests.newSampleHiveBucketProperty();
+    final HiveBucketProperty property =
+        new HiveBucketProperty(
+            sample.getKind(),
+            sample.getBucketCount(),
+            sample.getBucketedBy(),
+            sample.getBucketedTypes(),
+            sample.getSortedBy(),
+            1);
+    final HiveBucketProperty result =
+        (HiveBucketProperty) SerdeTests.testISerializableRoundTrip(property).getObj();
+    Assert.assertEquals(1, result.getNumUniqueKeyColumns());
+  }
+
+  @Test
+  public void testHiveBucketPropertyWithoutUniqueKeyColumns() {
+    final String json = Serde.toJson(SerdeTests.newSampleHiveBucketProperty());
+    final String legacyJson = json.replace(",\"numUniqueKeyColumns\":0", "");
+    Assert.assertNotEquals(json, legacyJson);
+    final HiveBucketProperty property = Serde.fromJson(legacyJson, HiveBucketProperty.class);
+    Assert.assertEquals(0, property.getNumUniqueKeyColumns());
   }
 
   @Test
