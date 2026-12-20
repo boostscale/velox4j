@@ -214,7 +214,8 @@ public abstract class QueryTest {
     final TableScanNode scanNode = newSampleTableScanNode("id-1", outputType);
     final ConnectorSplit split = newSampleSplit(file);
     final AggregationNode aggregationNode =
-        newSampleAggregationNodeSumNationKeyByRegionKey("id-2", scanNode);
+        newSampleAggregationNodeSumNationKeyByRegionKey(
+            "id-2", AggregateStep.SINGLE, "n_nationkey", scanNode);
     final Query query = new Query(aggregationNode, queryConfig(), ConnectorConfig.empty());
     final QueryTask task = session.queryOps().execute(query);
     task.addSplit(scanNode.getId(), split);
@@ -233,7 +234,8 @@ public abstract class QueryTest {
     final TableScanNode scanNode = newSampleTableScanNode("id-1", outputType);
     final ConnectorSplit split = newSampleSplit(file);
     final AggregationNode aggregationNode =
-        newSampleAggregationNodeSumNationKeyByRegionKey("id-2", scanNode);
+        newSampleAggregationNodeSumNationKeyByRegionKey(
+            "id-2", AggregateStep.SINGLE, "n_nationkey", scanNode);
     final Query query = new Query(aggregationNode, queryConfig(), ConnectorConfig.empty());
     final QueryTask queryTask = session.queryOps().execute(query);
     queryTask.addSplit(scanNode.getId(), split);
@@ -941,42 +943,40 @@ public abstract class QueryTest {
     return scanNode;
   }
 
-  private static AggregationNode newSampleAggregationNodeSumNationKeyByRegionKey(
-      String planNodeId, PlanNode source) {
-    final AggregationNode aggregationNode =
-        new AggregationNode(
-            planNodeId,
-            AggregateStep.SINGLE,
-            ImmutableList.of(FieldAccessTypedExpr.create(new BigIntType(), "n_regionkey")),
-            ImmutableList.of(),
-            ImmutableList.of("cnt"),
-            ImmutableList.of(
-                new Aggregate(
-                    new CallTypedExpr(
-                        new BigIntType(),
-                        ImmutableList.of(
-                            FieldAccessTypedExpr.create(new BigIntType(), "n_nationkey")),
-                        "sum"),
-                    ImmutableList.of(new BigIntType()),
-                    null,
-                    ImmutableList.of(),
-                    ImmutableList.of(),
-                    false)),
-            false,
-            false,
-            ImmutableList.of(source),
-            null,
-            ImmutableList.of());
-    return aggregationNode;
+  // Creates the given step of sum(n_nationkey) grouped by n_regionkey, which sums the input column.
+  protected static AggregationNode newSampleAggregationNodeSumNationKeyByRegionKey(
+      String planNodeId, AggregateStep step, String input, PlanNode source) {
+    return new AggregationNode(
+        planNodeId,
+        step,
+        ImmutableList.of(FieldAccessTypedExpr.create(new BigIntType(), "n_regionkey")),
+        ImmutableList.of(),
+        ImmutableList.of("cnt"),
+        ImmutableList.of(
+            new Aggregate(
+                new CallTypedExpr(
+                    new BigIntType(),
+                    ImmutableList.of(FieldAccessTypedExpr.create(new BigIntType(), input)),
+                    "sum"),
+                ImmutableList.of(new BigIntType()),
+                null,
+                ImmutableList.of(),
+                ImmutableList.of(),
+                false)),
+        false,
+        false,
+        ImmutableList.of(source),
+        null,
+        ImmutableList.of());
   }
 
-  private static String tsvHeader(String tsv) {
+  protected static String tsvHeader(String tsv) {
     final String[] lines = tsvLines(tsv);
     Assert.assertTrue(lines.length > 0);
     return lines[0];
   }
 
-  private static List<String> sortedTsvRows(String tsv) {
+  protected static List<String> sortedTsvRows(String tsv) {
     final String[] lines = tsvLines(tsv);
     return Arrays.stream(lines).skip(1).sorted().collect(Collectors.toList());
   }

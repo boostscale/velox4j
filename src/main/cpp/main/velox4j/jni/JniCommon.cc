@@ -117,7 +117,8 @@ jmethodID getStaticMethodIdOrError(
 namespace {
 // Detaches the current thread from the JVM when the thread exits. A thread
 // that exits while attached leaves its Java thread object behind in the JVM,
-// which happens to every thread of a parallel query task's pool.
+// which happens to the driver pool's threads, because the pool stops the
+// threads that stay idle.
 class DetachOnThreadExit {
  public:
   ~DetachOnThreadExit() {
