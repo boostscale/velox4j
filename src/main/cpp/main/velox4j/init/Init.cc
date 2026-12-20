@@ -30,9 +30,9 @@
 #include <velox/functions/sparksql/registration/Register.h>
 #include <velox/functions/sparksql/window/WindowFunctionsRegistration.h>
 #include "velox4j/config/Config.h"
+#include "velox4j/config/GlobalConfig.h"
 #include "velox4j/connector/ExternalStream.h"
 #include "velox4j/eval/Evaluation.h"
-#include "velox4j/init/Config.h"
 #include "velox4j/query/Query.h"
 
 namespace velox4j {
@@ -197,20 +197,17 @@ void initForFlink() {
 
 void initialize(const std::shared_ptr<ConfigArray>& configArray) {
   init([&]() -> void {
-    auto vConfig = std::make_shared<facebook::velox::config::ConfigBase>(
-        configArray->toMap());
-    auto preset = vConfig->get(VELOX4J_INIT_PRESET);
-    switch (preset) {
-      case SPARK:
+    const global_config::Knobs values =
+        global_config::parse(configArray->toMap());
+    switch (values.get(global_config::INIT_PRESET)) {
+      case global_config::Preset::SPARK:
         initForSpark();
         break;
-      case FLINK:
+      case global_config::Preset::FLINK:
         initForFlink();
         break;
-      default:
-        VELOX_FAIL("Unknown preset: {}", folly::to<std::string>(preset));
     }
-    FLAGS_v = vConfig->get(VELOX4J_INIT_LOGGING_VERBOSE_LEVEL);
+    FLAGS_v = values.get(global_config::INIT_LOGGING_VERBOSE_LEVEL);
   });
 }
 } // namespace velox4j

@@ -1,0 +1,23 @@
+knobconf = 1
+prefix = "velox4j."
+
+[cpp]
+namespace = "velox4j::global_config"
+header = "velox4j/config/GlobalConfig.h"
+
+[java]
+class = "org.boostscale.velox4j.config.GlobalConfig"
+
+[[knob]]
+key = "velox4j.init.preset"
+type = "enum"
+enum = "Preset"
+values = ["SPARK", "FLINK"]
+default = "SPARK"
+doc = "The engine whose functions, connectors, file systems and settings Velox4J registers at initialization."
+
+[[knob]]
+key = "velox4j.init.logging.verboseLevel"
+type = "int32"
+default = 0
+doc = "The verbose logging level of Velox (glog's FLAGS_v)."

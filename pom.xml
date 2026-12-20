@@ -48,6 +48,7 @@
     <jackson.version>2.18.0</jackson.version>
     <commons-io.version>2.18.0</commons-io.version>
     <commons-compress.version>1.27.1</commons-compress.version>
+    <knobconf.version>0.1.0-SNAPSHOT</knobconf.version>
     <!-- spotless:off -->
     <spotless.license.header>
 /*
@@ -143,6 +144,20 @@
     </dependency>
   </dependencies>
 
+  <!-- knobconf is not released yet, so its Maven plugin comes from the snapshot repository. -->
+  <pluginRepositories>
+    <pluginRepository>
+      <releases>
+        <enabled>false</enabled>
+      </releases>
+      <snapshots>
+        <enabled>true</enabled>
+      </snapshots>
+      <id>central-snapshots</id>
+      <url>https://central.sonatype.com/repository/maven-snapshots/</url>
+    </pluginRepository>
+  </pluginRepositories>
+
   <build>
     <resources>
       <resource>
@@ -171,6 +186,43 @@
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-resources-plugin</artifactId>
         <version>2.6</version>
+      </plugin>
+      <!-- Generates config/GlobalConfig.java from the global knobs of Velox4J. -->
+      <plugin>
+        <groupId>org.boostscale.knobconf</groupId>
+        <artifactId>knobconf-maven-plugin</artifactId>
+        <version>${knobconf.version}</version>
+        <configuration>
+          <spec>${project.basedir}/src/main/knobs/global.knobs.toml</spec>
+        </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>generate</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+      <!-- Declares the knobconf output as a source folder in the pom itself, because IntelliJ IDEA
+           reads this plugin's configuration on import but does not run knobconf-maven-plugin. -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>build-helper-maven-plugin</artifactId>
+        <version>3.6.0</version>
+        <executions>
+          <execution>
+            <id>add-knobconf-source</id>
+            <goals>
+              <goal>add-source</goal>
+            </goals>
+            <phase>generate-sources</phase>
+            <configuration>
+              <sources>
+                <source>${project.build.directory}/generated-sources/knobconf</source>
+              </sources>
+            </configuration>
+          </execution>
+        </executions>
       </plugin>
       <plugin>
         <groupId>org.codehaus.mojo</groupId>
