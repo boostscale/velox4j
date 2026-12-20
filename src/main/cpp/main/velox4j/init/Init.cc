@@ -33,6 +33,7 @@
 #include "velox4j/config/GlobalConfig.h"
 #include "velox4j/connector/ExternalStream.h"
 #include "velox4j/eval/Evaluation.h"
+#include "velox4j/query/DriverExecutor.h"
 #include "velox4j/query/Query.h"
 
 namespace velox4j {
@@ -208,6 +209,15 @@ void initialize(const std::shared_ptr<ConfigArray>& configArray) {
         break;
     }
     FLAGS_v = values.get(global_config::LOGGING_VERBOSE_LEVEL);
+    const int32_t driverThreads = values.get(global_config::DRIVER_THREADS);
+    VELOX_USER_CHECK_GE(
+        driverThreads,
+        0,
+        "{} must not be negative",
+        global_config::DRIVER_THREADS.key());
+    initializeDriverExecutor(
+        driverThreads == 0 ? std::thread::hardware_concurrency()
+                           : driverThreads);
   });
 }
 } // namespace velox4j

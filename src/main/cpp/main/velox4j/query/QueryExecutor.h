@@ -37,10 +37,15 @@ class QueryTaskStats {
 };
 
 /// An ExportIterator implementation that is backed by a Velox task cursor
-/// (exec::TaskCursor), which runs the query's plan in serial execution mode.
+/// (exec::TaskCursor), which runs the query's plan in the execution mode that
+/// the query's velox4j.query.* config entries choose (see
+/// src/main/knobs/query.knobs.toml): SERIAL on the thread that calls advance()
+/// and wait(), or PARALLEL on drivers in a thread pool of the task's own.
 class QueryTask : public ExportIterator {
  public:
   QueryTask(MemoryManager* memoryManager, std::shared_ptr<const Query> query);
+
+  ~QueryTask() override;
 
   State advance() override;
 
@@ -59,16 +64,21 @@ class QueryTask : public ExportIterator {
   std::unique_ptr<QueryTaskStats> collectStats();
 
  private:
-  // Asks the cursor for the next batch. If `wait`, keeps asking while the task
-  // is blocked, so the result is never BLOCKED.
+  // Asks the cursor for the next batch. If `wait`, keeps waiting and asking
+  // while the task is blocked, so the result is never BLOCKED.
   State next(bool wait);
 
   void saveDrivers();
 
   MemoryManager* const memoryManager_;
   const std::shared_ptr<const Query> query_;
+  bool parallel_{false};
   std::unique_ptr<facebook::velox::exec::TaskCursor> cursor_;
   std::vector<std::shared_ptr<facebook::velox::exec::Driver>> drivers_{};
+  // Valid after the cursor reports that the task is blocked: fulfilled when it
+  // may make progress again.
+  facebook::velox::ContinueFuture future_{
+      facebook::velox::ContinueFuture::makeEmpty()};
   // The state wait() found, which the next advance() returns.
   bool hasPendingState_{false};
   State pendingState_{State::BLOCKED};

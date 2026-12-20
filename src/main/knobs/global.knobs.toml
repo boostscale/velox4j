@@ -21,3 +21,9 @@ key = "velox4j.global.logging.verboseLevel"
 type = "int32"
 default = 0
 doc = "The verbose logging level of Velox (glog's FLAGS_v)."
+
+[[knob]]
+key = "velox4j.global.driverThreads"
+type = "int32"
+default = 0
+doc = "The number of threads that run the drivers of all PARALLEL-mode queries. 0 means the number of CPU cores."

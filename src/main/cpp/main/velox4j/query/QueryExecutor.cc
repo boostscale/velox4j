@@ -17,6 +17,8 @@
 #include <velox/exec/Operator.h>
 #include <velox/exec/PlanNodeStats.h>
 #include <velox/exec/Task.h>
+#include "velox4j/config/QueryConfig.h"
+#include "velox4j/query/DriverExecutor.h"
 #include "velox4j/query/Query.h"
 
 #include <utility>
@@ -41,10 +43,20 @@ QueryTask::QueryTask(
   static std::atomic<uint32_t> executionId{
       0}; // Velox query ID, same with taskId.
   const uint32_t eid = executionId++;
+  // The query's config map also holds Velox's own entries, which
+  // parseByPrefix() leaves to Velox.
+  const query_config::Knobs knobs =
+      query_config::parseByPrefix(query_->queryConfig()->toMap());
+  parallel_ = knobs.get(query_config::EXECUTION_MODE) ==
+      query_config::ExecutionMode::PARALLEL;
+  const int32_t maxDrivers = knobs.get(query_config::MAX_DRIVERS);
+  VELOX_USER_CHECK_GE(
+      maxDrivers, 1, "{} must be at least 1", query_config::MAX_DRIVERS.key());
+
   exec::CursorParameters params;
   params.planNode = query_->plan();
   params.queryCtx = core::QueryCtx::create(
-      nullptr,
+      parallel_ ? driverExecutor() : nullptr,
       core::QueryConfig{query_->queryConfig()->toMap()},
       query_->connectorConfig()->toMap(),
       cache::AsyncDataCache::getInstance(),
@@ -56,12 +68,35 @@ QueryTask::QueryTask(
       nullptr,
       fmt::format("Query Context - EID {}", std::to_string(eid)));
   params.taskIdPrefix = fmt::format("Task - EID {}", std::to_string(eid));
-  params.serialExecution = true;
-  // Returns the task's own vectors, without copying them. saveDrivers() keeps
-  // a lazy vector loadable after the task finishes.
-  params.copyResult = false;
-  cursor_ = exec::TaskCursor::create(params);
-  saveDrivers();
+  if (parallel_) {
+    params.serialExecution = false;
+    params.maxDrivers = maxDrivers;
+    // Copies each batch into this pool, which loads its lazy vectors on the
+    // driver's thread: a driver may move on before Java reads the batch.
+    params.copyResult = true;
+    params.outputPool =
+        memoryManager_
+            ->getVeloxPool(
+                fmt::format("Query Output Pool - EID {}", std::to_string(eid)),
+                memory::MemoryPool::Kind::kLeaf)
+            ->shared_from_this();
+    cursor_ = exec::TaskCursor::create(params);
+  } else {
+    params.serialExecution = true;
+    // Returns the task's own vectors, without copying them. saveDrivers()
+    // keeps a lazy vector loadable after the task finishes.
+    params.copyResult = false;
+    cursor_ = exec::TaskCursor::create(params);
+    saveDrivers();
+  }
+}
+
+QueryTask::~QueryTask() {
+  // Waits for the drivers to stop, because the parallel cursor does not, and a
+  // running driver still uses the memory pools of this task.
+  if (parallel_) {
+    cursor_->task()->requestCancel().wait();
+  }
 }
 
 ExportIterator::State QueryTask::advance() {
@@ -109,25 +144,40 @@ std::unique_ptr<QueryTaskStats> QueryTask::collectStats() {
 
 ExportIterator::State QueryTask::next(bool wait) {
   while (true) {
-    auto future = ContinueFuture::makeEmpty();
-    if (cursor_->moveNext(&future)) {
+    if (future_.valid()) {
+      if (parallel_) {
+        // The parallel cursor must not be asked again before the future is
+        // fulfilled, which it is on output, end of output or error.
+        if (!future_.isReady()) {
+          if (!wait) {
+            return State::BLOCKED;
+          }
+          future_.wait();
+        }
+      } else if (wait) {
+        VLOG(2) << "Velox task " << cursor_->task()->taskId()
+                << " is busy when ::next() is called. Will wait and try "
+                   "again. Task state: "
+                << taskStateString(cursor_->task()->state());
+        // Waits at most a second before asking again, because Velox doesn't
+        // propagate a serial task's async driver errors to the future.
+        // https://github.com/facebookincubator/velox/blob/9a5946a09780020c1da86c37e8c377e2585d6800/velox/exec/Task.cpp#L3279
+        std::move(future_).wait(std::chrono::seconds(1));
+      }
+      // A serial task that is not waited for is asked again, so its errors
+      // surface to a caller that polls.
+      future_ = ContinueFuture::makeEmpty();
+    }
+    if (cursor_->moveNext(&future_)) {
       pending_ = cursor_->current();
       return State::AVAILABLE;
     }
-    if (!future.valid()) {
+    if (!future_.valid()) {
       return State::FINISHED;
     }
     if (!wait) {
       return State::BLOCKED;
     }
-    VLOG(2) << "Velox task " << cursor_->task()->taskId()
-            << " is busy when ::next() is called. Will wait and try again. "
-               "Task state: "
-            << taskStateString(cursor_->task()->state());
-    // Waits at most a second before asking again, because Velox doesn't
-    // propagate a driver's async errors to the future.
-    // https://github.com/facebookincubator/velox/blob/9a5946a09780020c1da86c37e8c377e2585d6800/velox/exec/Task.cpp#L3279
-    std::move(future).wait(std::chrono::seconds(1));
   }
 }
 

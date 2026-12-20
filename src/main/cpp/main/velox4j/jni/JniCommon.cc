@@ -114,6 +114,18 @@ jmethodID getStaticMethodIdOrError(
   return ret;
 }
 
+namespace {
+// Detaches the current thread from the JVM when the thread exits. A thread
+// that exits while attached leaves its Java thread object behind in the JVM,
+// which happens to every thread of a parallel query task's pool.
+class DetachOnThreadExit {
+ public:
+  ~DetachOnThreadExit() {
+    spotify::jni::JavaThreadUtils::getJavaVM()->DetachCurrentThread();
+  }
+};
+} // namespace
+
 JNIEnv* getLocalJNIEnv() {
   static std::atomic<uint32_t> nextThreadId{0};
   if (spotify::jni::JavaThreadUtils::getEnvForCurrentThread() == nullptr) {
@@ -132,6 +144,9 @@ JNIEnv* getLocalJNIEnv() {
     if (result != JNI_OK) {
       VELOX_FAIL("Failed to reattach current thread to JVM.");
     }
+    // Constructed only on the threads this function attaches, so the threads
+    // that the JVM itself attached stay attached.
+    thread_local DetachOnThreadExit detachOnThreadExit;
     return env;
   }
   JNIEnv* env = spotify::jni::JavaThreadUtils::getEnvForCurrentThread();

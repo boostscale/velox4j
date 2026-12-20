@@ -64,8 +64,16 @@ ObjectStore::~ObjectStore() {
 }
 
 void ObjectStore::releaseInternal(ResourceHandle handle) {
-  const std::lock_guard<std::mutex> lock(mtx_);
-  store_.erase(handle);
-  aliveObjects_.erase(handle);
+  std::shared_ptr<void> tempObj;
+  {
+    const std::lock_guard<std::mutex> lock(mtx_);
+    tempObj = store_.lookup(handle);
+    store_.erase(handle);
+    aliveObjects_.erase(handle);
+  }
+  // Destroys the object outside the lock, otherwise it deadlocks when the
+  // destructor waits for a thread that retrieves from this store, such as a
+  // driver thread of a query task.
+  tempObj.reset();
 }
 } // namespace velox4j
