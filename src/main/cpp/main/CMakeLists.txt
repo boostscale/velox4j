@@ -18,14 +18,15 @@ set(VELOX4J_SOURCES
     velox4j/memory/MemoryManager.cc
     velox4j/memory/ArrowMemoryPool.cc
     velox4j/config/Config.cc
-    velox4j/init/Config.cc
     velox4j/eval/Evaluation.cc
     velox4j/eval/Evaluator.cc
     velox4j/iterator/BlockingQueue.cc
     velox4j/vector/Vectors.cc)
 set(VELOX4J_INCLUDES ${CMAKE_CURRENT_LIST_DIR} ${velox_SOURCE_DIR}
                      ${JniHelpersLib_SOURCE_DIR})
-set(VELOX4J_DEPENDENCIES velox JniHelpers JNI::JNI)
+knobconf_generate(velox4j_global_config SPEC
+                  ${CMAKE_CURRENT_LIST_DIR}/../../knobs/global.knobs.toml)
+set(VELOX4J_DEPENDENCIES velox JniHelpers JNI::JNI velox4j_global_config)
 
 # The output library.
 add_library(velox4j_shared SHARED ${VELOX4J_SOURCES})

@@ -99,6 +99,16 @@ FetchContent_MakeAvailable(JniHelpers)
 set_property(TARGET JniHelpers PROPERTY CXX_STANDARD 17)
 set_property(TARGET JniHelpersTest PROPERTY CXX_STANDARD 17)
 
+# Import knobconf. A snapshot package is replaced on each publish, so it has no
+# URL_HASH; a released version should pin one.
+set(KNOBCONF_REPO boostscale/knobconf)
+set(KNOBCONF_VERSION 0.1.0-SNAPSHOT)
+FetchContent_Declare(
+  knobconf
+  URL https://github.com/${KNOBCONF_REPO}/releases/download/v${KNOBCONF_VERSION}/knobconf-cmake.tar.gz
+)
+FetchContent_MakeAvailable(knobconf)
+
 # Directories of Velox4J.
 set(VELOX4J_SOURCE_DIR ${CMAKE_CURRENT_LIST_DIR}/main)
 set(VELOX4J_TEST_DIR ${CMAKE_CURRENT_LIST_DIR}/test)
