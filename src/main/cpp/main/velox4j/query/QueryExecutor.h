@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include <velox/exec/Cursor.h>
 #include <velox/exec/Driver.h>
 #include <velox/exec/TaskStats.h>
 
@@ -23,11 +24,11 @@
 
 namespace velox4j {
 
-/// SerialTaskStats is a JSON-able object that wraps the task stats
+/// QueryTaskStats is a JSON-able object that wraps the task stats
 /// fetched from a Velox task.
-class SerialTaskStats {
+class QueryTaskStats {
  public:
-  SerialTaskStats(const facebook::velox::exec::TaskStats& taskStats);
+  QueryTaskStats(const facebook::velox::exec::TaskStats& taskStats);
 
   folly::dynamic toJson() const;
 
@@ -35,13 +36,16 @@ class SerialTaskStats {
   facebook::velox::exec::TaskStats taskStats_;
 };
 
-/// An ExportIterator implementation that is backed by a Velox task which is
-/// executed in serial execution mode.
-class SerialTask : public ExportIterator {
+/// An ExportIterator implementation that is backed by a Velox task cursor
+/// (exec::TaskCursor), which runs the query's plan in the execution mode that
+/// the query's velox4j.query.* config entries choose (see
+/// src/main/knobs/query.knobs.toml): SERIAL on the thread that calls advance()
+/// and wait(), or PARALLEL on drivers in a thread pool of the task's own.
+class QueryTask : public ExportIterator {
  public:
-  SerialTask(MemoryManager* memoryManager, std::shared_ptr<const Query> query);
+  QueryTask(MemoryManager* memoryManager, std::shared_ptr<const Query> query);
 
-  ~SerialTask() override;
+  ~QueryTask() override;
 
   State advance() override;
 
@@ -57,17 +61,24 @@ class SerialTask : public ExportIterator {
 
   void noMoreSplits(const facebook::velox::core::PlanNodeId& planNodeId);
 
-  std::unique_ptr<SerialTaskStats> collectStats();
+  std::unique_ptr<QueryTaskStats> collectStats();
 
  private:
-  State advance0(bool wait);
+  // Asks the cursor for the next batch. If `wait`, keeps waiting while the
+  // task is blocked, so the result is never BLOCKED.
+  State next(bool wait);
 
   void saveDrivers();
 
   MemoryManager* const memoryManager_;
-  std::shared_ptr<const Query> query_;
-  std::shared_ptr<facebook::velox::exec::Task> task_;
+  const std::shared_ptr<const Query> query_;
+  std::unique_ptr<facebook::velox::exec::TaskCursor> cursor_;
   std::vector<std::shared_ptr<facebook::velox::exec::Driver>> drivers_{};
+  // Valid after the cursor reports that the task is blocked: fulfilled when it
+  // may make progress again. A folly::Future rather than a ContinueFuture,
+  // because only a Future can be waited for with a timeout more than once.
+  folly::Future<folly::Unit> future_{folly::Future<folly::Unit>::makeEmpty()};
+  // The state wait() found, which the next advance() returns.
   bool hasPendingState_{false};
   State pendingState_{State::BLOCKED};
   facebook::velox::RowVectorPtr pending_{nullptr};
@@ -79,8 +90,8 @@ class QueryExecutor {
       MemoryManager* memoryManager,
       std::shared_ptr<const Query> query);
 
-  // Executes the query. A SerialTask will be returned.
-  std::unique_ptr<SerialTask> execute() const;
+  // Executes the query. A QueryTask will be returned.
+  std::unique_ptr<QueryTask> execute() const;
 
  private:
   MemoryManager* const memoryManager_;

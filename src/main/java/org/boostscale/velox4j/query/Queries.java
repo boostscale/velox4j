@@ -22,7 +22,7 @@ public class Queries {
     this.jniApi = jniApi;
   }
 
-  public SerialTask execute(Query query) {
+  public QueryTask execute(Query query) {
     try (final QueryExecutor exec = jniApi.createQueryExecutor(query)) {
       return exec.execute();
     }

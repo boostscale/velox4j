@@ -204,7 +204,7 @@ public static void main(String[] args) {
   final Session session = Velox4j.newSession(memoryManager);
 
   // 6. Execute the query. A Velox serial task will be returned.
-  final SerialTask task = session.queryOps().execute(query);
+  final QueryTask task = session.queryOps().execute(query);
 
   // 7. Add a split associating with the table scan node to the task, this makes
   // the scan read a local file "/tmp/nation.parquet".

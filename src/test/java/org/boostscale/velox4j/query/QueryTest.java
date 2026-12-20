@@ -14,12 +14,12 @@
 package org.boostscale.velox4j.query;
 
 import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.UUID;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -41,7 +41,6 @@ import org.boostscale.velox4j.expression.CallTypedExpr;
 import org.boostscale.velox4j.expression.ConstantTypedExpr;
 import org.boostscale.velox4j.expression.FieldAccessTypedExpr;
 import org.boostscale.velox4j.iterator.*;
-import org.boostscale.velox4j.jni.JniWorkspace;
 import org.boostscale.velox4j.join.JoinType;
 import org.boostscale.velox4j.memory.BytesAllocationListener;
 import org.boostscale.velox4j.memory.MemoryManager;
@@ -63,13 +62,36 @@ import org.boostscale.velox4j.window.WindowFunction;
 import org.boostscale.velox4j.window.WindowType;
 import org.boostscale.velox4j.write.TableWriteTraits;
 
-public class QueryTest {
+/**
+ * The query tests, which {@link SerialQueryTest} and {@link ParallelQueryTest} run in each
+ * execution mode. A test builds the config of each query it executes with {@link #queryConfig},
+ * which holds the entries of the mode.
+ */
+public abstract class QueryTest {
   private static final String HIVE_CONNECTOR_ID = "connector-hive";
-  private static TestDataFile NATION_FILE;
-  private static TestDataFile REGION_FILE;
-  private static BytesAllocationListener allocationListener;
-  private static MemoryManager memoryManager;
-  private static Session session;
+  protected static TestDataFile NATION_FILE;
+  protected static TestDataFile REGION_FILE;
+  protected static BytesAllocationListener allocationListener;
+  protected static MemoryManager memoryManager;
+  protected static Session session;
+
+  /** Returns the velox4j.query.* config entries of the execution mode under test. */
+  protected abstract Map<String, String> modeConfig();
+
+  /** Returns the drivers that each pipeline runs in the execution mode under test. */
+  protected abstract int numDrivers();
+
+  /** Returns a query config that holds the entries of the mode under test. */
+  protected Config queryConfig() {
+    return Config.create(modeConfig());
+  }
+
+  /** Returns a query config that holds the entries of the mode under test and these. */
+  protected Config queryConfig(Map<String, String> entries) {
+    final Map<String, String> all = new LinkedHashMap<>(modeConfig());
+    all.putAll(entries);
+    return Config.create(all);
+  }
 
   @BeforeClass
   public static void beforeClass() throws Exception {
@@ -100,10 +122,10 @@ public class QueryTest {
   public void testValuesWith2Steps() {
     final PlanNode values =
         ValuesNode.create(
-            "id-1", ImmutableList.of(BaseVectorTests.newSampleRowVector(session)), true, 5);
-    final Query query = new Query(values, Config.empty(), ConnectorConfig.empty());
+            "id-1", ImmutableList.of(BaseVectorTests.newSampleRowVector(session)), false, 5);
+    final Query query = new Query(values, queryConfig(), ConnectorConfig.empty());
     final QueryExecutor exec = session.queryOps().createQueryExecutor(query);
-    final SerialTask task = exec.execute();
+    final QueryTask task = exec.execute();
     SampleQueryTests.assertIterator(task, 5);
   }
 
@@ -111,9 +133,9 @@ public class QueryTest {
   public void testValues() {
     final PlanNode values =
         ValuesNode.create(
-            "id-1", ImmutableList.of(BaseVectorTests.newSampleRowVector(session)), true, 5);
-    final Query query = new Query(values, Config.empty(), ConnectorConfig.empty());
-    final SerialTask task = session.queryOps().execute(query);
+            "id-1", ImmutableList.of(BaseVectorTests.newSampleRowVector(session)), false, 5);
+    final Query query = new Query(values, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
     SampleQueryTests.assertIterator(task, 5);
   }
 
@@ -123,8 +145,8 @@ public class QueryTest {
     final RowType outputType = NATION_FILE.schema();
     final TableScanNode scanNode = newSampleTableScanNode("id-1", outputType);
     final ConnectorSplit split = newSampleSplit(file);
-    final Query query = new Query(scanNode, Config.empty(), ConnectorConfig.empty());
-    final SerialTask task = session.queryOps().execute(query);
+    final Query query = new Query(scanNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
     task.addSplit(scanNode.getId(), split);
     task.noMoreSplits(scanNode.getId());
     ExportIteratorTests.assertIterator(task)
@@ -140,8 +162,8 @@ public class QueryTest {
     final RowType outputType = REGION_FILE.schema();
     final TableScanNode scanNode = newSampleTableScanNode("id-1", outputType);
     final ConnectorSplit split = newSampleSplit(file);
-    final Query query = new Query(scanNode, Config.empty(), ConnectorConfig.empty());
-    final SerialTask task = session.queryOps().execute(query);
+    final Query query = new Query(scanNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
     task.addSplit(scanNode.getId(), split);
     task.noMoreSplits(scanNode.getId());
     ExportIteratorTests.assertIterator(task)
@@ -161,10 +183,10 @@ public class QueryTest {
     final Query query =
         new Query(
             scanNode,
-            Config.create(
+            queryConfig(
                 ImmutableMap.of("max_output_batch_rows", String.format("%d", maxOutputBatchRows))),
             ConnectorConfig.empty());
-    final SerialTask task = session.queryOps().execute(query);
+    final QueryTask task = session.queryOps().execute(query);
     task.addSplit(scanNode.getId(), split);
     task.noMoreSplits(scanNode.getId());
     final List<RowVector> allRvs =
@@ -186,48 +208,16 @@ public class QueryTest {
   }
 
   @Test
-  public void testTableScanCollectMultipleRowVectorsLoadLast() {
-    final File file = NATION_FILE.file();
-    final RowType outputType = NATION_FILE.schema();
-    final TableScanNode scanNode = newSampleTableScanNode("id-1", outputType);
-    final ConnectorSplit split = newSampleSplit(file);
-    final int maxOutputBatchRows = 7;
-    final Query query =
-        new Query(
-            scanNode,
-            Config.create(
-                ImmutableMap.of("max_output_batch_rows", String.format("%d", maxOutputBatchRows))),
-            ConnectorConfig.empty());
-    final SerialTask task = session.queryOps().execute(query);
-    task.addSplit(scanNode.getId(), split);
-    task.noMoreSplits(scanNode.getId());
-    final List<RowVector> allRvs =
-        Streams.fromIterator(ExportIterators.asJavaIterator(task)).collect(Collectors.toList());
-    Assert.assertTrue(allRvs.size() > 1);
-    for (int i = 0; i < allRvs.size(); i++) {
-      final RowVector rv = allRvs.get(i);
-      Assert.assertTrue(rv.getSize() <= maxOutputBatchRows);
-      if (i != allRvs.size() - 1) {
-        // Vectors except the last one should throw when loading.
-        Assert.assertThrows(VeloxException.class, rv::flattenedVector);
-      } else {
-        // The last vector can be loaded without errors.
-        rv.flattenedVector();
-      }
-    }
-  }
-
-  @Test
   public void testAggregate() {
     final File file = NATION_FILE.file();
     final RowType outputType = NATION_FILE.schema();
     final TableScanNode scanNode = newSampleTableScanNode("id-1", outputType);
-    ;
     final ConnectorSplit split = newSampleSplit(file);
     final AggregationNode aggregationNode =
-        newSampleAggregationNodeSumNationKeyByRegionKey("id-2", scanNode);
-    final Query query = new Query(aggregationNode, Config.empty(), ConnectorConfig.empty());
-    final SerialTask task = session.queryOps().execute(query);
+        newSampleAggregationNodeSumNationKeyByRegionKey(
+            "id-2", AggregateStep.SINGLE, "n_nationkey", scanNode);
+    final Query query = new Query(aggregationNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
     task.addSplit(scanNode.getId(), split);
     task.noMoreSplits(scanNode.getId());
     ExportIteratorTests.assertIterator(task)
@@ -242,24 +232,24 @@ public class QueryTest {
     final File file = NATION_FILE.file();
     final RowType outputType = NATION_FILE.schema();
     final TableScanNode scanNode = newSampleTableScanNode("id-1", outputType);
-    ;
     final ConnectorSplit split = newSampleSplit(file);
     final AggregationNode aggregationNode =
-        newSampleAggregationNodeSumNationKeyByRegionKey("id-2", scanNode);
-    final Query query = new Query(aggregationNode, Config.empty(), ConnectorConfig.empty());
-    final SerialTask serialTask = session.queryOps().execute(query);
-    serialTask.addSplit(scanNode.getId(), split);
-    serialTask.noMoreSplits(scanNode.getId());
-    ExportIteratorTests.collect(serialTask);
-    final SerialTaskStats serialTaskStats = serialTask.collectStats();
+        newSampleAggregationNodeSumNationKeyByRegionKey(
+            "id-2", AggregateStep.SINGLE, "n_nationkey", scanNode);
+    final Query query = new Query(aggregationNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask queryTask = session.queryOps().execute(query);
+    queryTask.addSplit(scanNode.getId(), split);
+    queryTask.noMoreSplits(scanNode.getId());
+    ExportIteratorTests.collect(queryTask);
+    final QueryTaskStats queryTaskStats = queryTask.collectStats();
 
-    final JsonNode scanStats = serialTaskStats.planStats("id-1");
+    final JsonNode scanStats = queryTaskStats.planStats("id-1");
     Assert.assertEquals("TableScan", scanStats.get("operatorType").asText());
-    Assert.assertEquals(1, scanStats.get("numDrivers").asInt());
+    Assert.assertEquals(numDrivers(), scanStats.get("numDrivers").asInt());
     Assert.assertEquals(1, scanStats.get("numSplits").asInt());
     Assert.assertEquals(25, scanStats.get("inputRows").asInt());
 
-    final JsonNode aggStats = serialTaskStats.planStats("id-2");
+    final JsonNode aggStats = queryTaskStats.planStats("id-2");
     Assert.assertEquals("Aggregation", aggStats.get("operatorType").asText());
     Assert.assertEquals(25, aggStats.get("inputRows").asInt());
     Assert.assertEquals(5, aggStats.get("outputRows").asInt());
@@ -280,8 +270,8 @@ public class QueryTest {
             ImmutableList.of());
     final ConnectorSplit split =
         new ExternalStreamConnectorSplit("connector-external-stream", es.id());
-    final Query query = new Query(scanNode, Config.empty(), ConnectorConfig.empty());
-    final SerialTask task = session.queryOps().execute(query);
+    final Query query = new Query(scanNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
     task.addSplit(scanNode.getId(), split);
     task.noMoreSplits(scanNode.getId());
     SampleQueryTests.assertIterator(task);
@@ -299,8 +289,8 @@ public class QueryTest {
             ImmutableList.of());
     final ConnectorSplit split =
         new ExternalStreamConnectorSplit("connector-external-stream", es.id());
-    final Query query = new Query(scanNode, Config.empty(), ConnectorConfig.empty());
-    final SerialTask task = session.queryOps().execute(query);
+    final Query query = new Query(scanNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
     task.addSplit(scanNode.getId(), split);
     task.noMoreSplits(scanNode.getId());
     ExportIteratorTests.assertIterator(task).assertNumRowVectors(0).run();
@@ -317,8 +307,8 @@ public class QueryTest {
             ImmutableList.of());
     final ConnectorSplit split =
         new ExternalStreamConnectorSplit("connector-external-stream", queue.id());
-    final Query query = new Query(scanNode, Config.empty(), ConnectorConfig.empty());
-    final SerialTask task = session.queryOps().execute(query);
+    final Query query = new Query(scanNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
     task.addSplit(scanNode.getId(), split);
     task.noMoreSplits(scanNode.getId());
     final RowVector rv = BaseVectorTests.newSampleRowVector(session);
@@ -366,8 +356,8 @@ public class QueryTest {
             ImmutableList.of());
     final ConnectorSplit split =
         new ExternalStreamConnectorSplit("connector-external-stream", queue.id());
-    final Query query = new Query(scanNode, Config.empty(), ConnectorConfig.empty());
-    final SerialTask task = session.queryOps().execute(query);
+    final Query query = new Query(scanNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
     task.addSplit(scanNode.getId(), split);
     task.noMoreSplits(scanNode.getId());
     final RowVector rv = BaseVectorTests.newSampleRowVector(session);
@@ -409,8 +399,8 @@ public class QueryTest {
             ImmutableList.of());
     final ConnectorSplit split =
         new ExternalStreamConnectorSplit("connector-external-stream", queue.id());
-    final Query query = new Query(scanNode, Config.empty(), ConnectorConfig.empty());
-    final SerialTask task = session.queryOps().execute(query);
+    final Query query = new Query(scanNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
     task.addSplit(scanNode.getId(), split);
     task.noMoreSplits(scanNode.getId());
 
@@ -446,13 +436,13 @@ public class QueryTest {
             ImmutableList.of());
     final ConnectorSplit split =
         new ExternalStreamConnectorSplit("connector-external-stream", queue.id());
-    final Query query = new Query(scanNode, Config.empty(), ConnectorConfig.empty());
+    final Query query = new Query(scanNode, queryConfig(), ConnectorConfig.empty());
 
     final InfiniteIterator<RowVector> out;
     final RowVector rv = BaseVectorTests.newSampleRowVector(session);
 
     {
-      final SerialTask task = session.queryOps().execute(query);
+      final QueryTask task = session.queryOps().execute(query);
       task.addSplit(scanNode.getId(), split);
       task.noMoreSplits(scanNode.getId());
       out = ExportIterators.asInfiniteIterator(task);
@@ -522,8 +512,8 @@ public class QueryTest {
             ImmutableList.of());
     final ConnectorSplit split =
         new ExternalStreamConnectorSplit("connector-external-stream", queue.id());
-    final Query query = new Query(scanNode, Config.empty(), ConnectorConfig.empty());
-    final SerialTask task = session.queryOps().execute(query);
+    final Query query = new Query(scanNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
     task.addSplit(scanNode.getId(), split);
     task.noMoreSplits(scanNode.getId());
     final RowVector rv = BaseVectorTests.newSampleRowVector(session);
@@ -638,8 +628,8 @@ public class QueryTest {
             ConstantTypedExpr.create(new BooleanType(), new BooleanValue(false)));
     final ConnectorSplit split =
         new ExternalStreamConnectorSplit("connector-external-stream", queue.id());
-    final Query query = new Query(filterNode, Config.empty(), ConnectorConfig.empty());
-    final SerialTask task = session.queryOps().execute(query);
+    final Query query = new Query(filterNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
     task.addSplit(scanNode.getId(), split);
     task.noMoreSplits(scanNode.getId());
     final RowVector rv = BaseVectorTests.newSampleRowVector(session);
@@ -677,8 +667,8 @@ public class QueryTest {
             ImmutableList.of(
                 FieldAccessTypedExpr.create(new BigIntType(), "n_nationkey"),
                 FieldAccessTypedExpr.create(new VarCharType(), "n_comment")));
-    final Query query = new Query(projectNode, Config.empty(), ConnectorConfig.empty());
-    final SerialTask task = session.queryOps().execute(query);
+    final Query query = new Query(projectNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
     task.addSplit(scanNode.getId(), split);
     task.noMoreSplits(scanNode.getId());
     ExportIteratorTests.assertIterator(task)
@@ -704,8 +694,8 @@ public class QueryTest {
                     FieldAccessTypedExpr.create(new BigIntType(), "n_regionkey"),
                     ConstantTypedExpr.create(new BigIntType(), new BigIntValue(3L))),
                 "greaterthanorequal"));
-    final Query query = new Query(filterNode, Config.empty(), ConnectorConfig.empty());
-    final SerialTask task = session.queryOps().execute(query);
+    final Query query = new Query(filterNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
     task.addSplit(scanNode.getId(), split);
     task.noMoreSplits(scanNode.getId());
     ExportIteratorTests.assertIterator(task)
@@ -741,8 +731,8 @@ public class QueryTest {
             false,
             false,
             false);
-    final Query query = new Query(hashJoinNode, Config.empty(), ConnectorConfig.empty());
-    final SerialTask task = session.queryOps().execute(query);
+    final Query query = new Query(hashJoinNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
     task.addSplit(nationScanNode.getId(), nationSplit);
     task.addSplit(regionScanNode.getId(), regionSplit);
     task.noMoreSplits(nationScanNode.getId());
@@ -769,8 +759,8 @@ public class QueryTest {
                 FieldAccessTypedExpr.create(new BigIntType(), "n_nationkey")),
             ImmutableList.of(new SortOrder(true, false), new SortOrder(false, false)),
             false);
-    final Query query = new Query(orderByNode, Config.empty(), ConnectorConfig.empty());
-    final SerialTask task = session.queryOps().execute(query);
+    final Query query = new Query(orderByNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
     task.addSplit(scanNode.getId(), split);
     task.noMoreSplits(scanNode.getId());
     ExportIteratorTests.assertIterator(task)
@@ -787,8 +777,8 @@ public class QueryTest {
     final TableScanNode scanNode = newSampleTableScanNode("id-1", outputType);
     final ConnectorSplit split = newSampleSplit(file);
     final LimitNode limitNode = new LimitNode("id-2", ImmutableList.of(scanNode), 5, 3, false);
-    final Query query = new Query(limitNode, Config.empty(), ConnectorConfig.empty());
-    final SerialTask task = session.queryOps().execute(query);
+    final Query query = new Query(limitNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
     task.addSplit(scanNode.getId(), split);
     task.noMoreSplits(scanNode.getId());
     ExportIteratorTests.assertIterator(task)
@@ -813,8 +803,8 @@ public class QueryTest {
             false,
             new GatherPartitionFunctionSpec(),
             ImmutableList.of(scanNode1, scanNode2));
-    final Query query = new Query(localPartitionNode, Config.empty(), ConnectorConfig.empty());
-    final SerialTask task = session.queryOps().execute(query);
+    final Query query = new Query(localPartitionNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
     task.addSplit(scanNode1.getId(), split1);
     task.noMoreSplits(scanNode1.getId());
     task.addSplit(scanNode2.getId(), split2);
@@ -824,65 +814,6 @@ public class QueryTest {
         .assertNumRowVectors(2)
         .assertRowVectorsToString(
             ResourceTests.readResourceAsString("query-output/tpch-local-partition-gather-1.tsv"))
-        .run();
-  }
-
-  @Test
-  public void testTableWrite() throws IOException {
-    final File folder = JniWorkspace.getDefault().getSubDir("test");
-    final String fileName = String.format("test-write-%s.tmp", UUID.randomUUID());
-    final File file = NATION_FILE.file();
-    final RowType schema = NATION_FILE.schema();
-    final TableScanNode scanNode = newSampleTableScanNode("id-1", schema);
-    final ConnectorSplit split = newSampleSplit(file);
-    final TableWriteNode tableWriteNode =
-        newSampleTableWriteNode("id-2", schema, folder, fileName, scanNode);
-    final Query query = new Query(tableWriteNode, Config.empty(), ConnectorConfig.empty());
-    final SerialTask task = session.queryOps().execute(query);
-    task.addSplit(scanNode.getId(), split);
-    task.noMoreSplits(scanNode.getId());
-    ExportIteratorTests.assertIterator(task)
-        .assertNumRowVectors(1)
-        .assertRowVectorTypeJson(
-            0, ResourceTests.readResourceAsString("query-output-type/tpch-table-write-1.json"))
-        .run();
-  }
-
-  @Test
-  public void testTableWriteRoundTrip() throws IOException {
-    final File folder = JniWorkspace.getDefault().getSubDir("test");
-    final String fileName = String.format("test-write-%s.tmp", UUID.randomUUID());
-    final RowType schema = NATION_FILE.schema();
-
-    // Read the sample nation file.
-    final File file = NATION_FILE.file();
-    final TableScanNode scanNode1 = newSampleTableScanNode("id-1", schema);
-    final ConnectorSplit split1 = newSampleSplit(file);
-    final TableWriteNode tableWriteNode =
-        newSampleTableWriteNode("id-2", schema, folder, fileName, scanNode1);
-    final Query query1 = new Query(tableWriteNode, Config.empty(), ConnectorConfig.empty());
-    final SerialTask task1 = session.queryOps().execute(query1);
-    task1.addSplit(scanNode1.getId(), split1);
-    task1.noMoreSplits(scanNode1.getId());
-    ExportIteratorTests.assertIterator(task1)
-        .assertNumRowVectors(1)
-        .assertRowVectorTypeJson(
-            0, ResourceTests.readResourceAsString("query-output-type/tpch-table-write-1.json"))
-        .run();
-
-    // Read the file we just wrote.
-    final File writtenFile = folder.toPath().resolve(fileName).toFile();
-    ;
-    final TableScanNode scanNode2 = newSampleTableScanNode("id-1", schema);
-    final ConnectorSplit splits2 = newSampleSplit(writtenFile);
-    final Query query2 = new Query(scanNode2, Config.empty(), ConnectorConfig.empty());
-    final SerialTask task2 = session.queryOps().execute(query2);
-    task2.addSplit(scanNode2.getId(), splits2);
-    task2.noMoreSplits(scanNode2.getId());
-    ExportIteratorTests.assertIterator(task2)
-        .assertNumRowVectors(1)
-        .assertRowVectorToString(
-            0, ResourceTests.readResourceAsString("query-output/tpch-table-scan-nation.tsv"))
         .run();
   }
 
@@ -914,8 +845,8 @@ public class QueryTest {
             false,
             ImmutableList.of(scanNode));
 
-    final Query query = new Query(windowNode, Config.empty(), ConnectorConfig.empty());
-    final SerialTask task = session.queryOps().execute(query);
+    final Query query = new Query(windowNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
     task.addSplit(scanNode.getId(), split);
     task.noMoreSplits(scanNode.getId());
     ExportIteratorTests.assertIterator(task)
@@ -925,7 +856,7 @@ public class QueryTest {
         .run();
   }
 
-  private static TableWriteNode newSampleTableWriteNode(
+  protected static TableWriteNode newSampleTableWriteNode(
       String id, RowType schema, File folder, String fileName, TableScanNode scanNode) {
     final ConnectorInsertTableHandle handle =
         new HiveInsertTableHandle(
@@ -981,7 +912,7 @@ public class QueryTest {
     return list;
   }
 
-  private static ConnectorSplit newSampleSplit(File file) {
+  protected static ConnectorSplit newSampleSplit(File file) {
     return new HiveConnectorSplit(
         "connector-hive",
         0,
@@ -1001,7 +932,7 @@ public class QueryTest {
         null);
   }
 
-  private static TableScanNode newSampleTableScanNode(String planNodeId, RowType outputType) {
+  protected static TableScanNode newSampleTableScanNode(String planNodeId, RowType outputType) {
     final TableScanNode scanNode =
         new TableScanNode(
             planNodeId,
@@ -1012,42 +943,40 @@ public class QueryTest {
     return scanNode;
   }
 
-  private static AggregationNode newSampleAggregationNodeSumNationKeyByRegionKey(
-      String planNodeId, PlanNode source) {
-    final AggregationNode aggregationNode =
-        new AggregationNode(
-            planNodeId,
-            AggregateStep.SINGLE,
-            ImmutableList.of(FieldAccessTypedExpr.create(new BigIntType(), "n_regionkey")),
-            ImmutableList.of(),
-            ImmutableList.of("cnt"),
-            ImmutableList.of(
-                new Aggregate(
-                    new CallTypedExpr(
-                        new BigIntType(),
-                        ImmutableList.of(
-                            FieldAccessTypedExpr.create(new BigIntType(), "n_nationkey")),
-                        "sum"),
-                    ImmutableList.of(new BigIntType()),
-                    null,
-                    ImmutableList.of(),
-                    ImmutableList.of(),
-                    false)),
-            false,
-            false,
-            ImmutableList.of(source),
-            null,
-            ImmutableList.of());
-    return aggregationNode;
+  // Creates the given step of sum(n_nationkey) grouped by n_regionkey, which sums the input column.
+  protected static AggregationNode newSampleAggregationNodeSumNationKeyByRegionKey(
+      String planNodeId, AggregateStep step, String input, PlanNode source) {
+    return new AggregationNode(
+        planNodeId,
+        step,
+        ImmutableList.of(FieldAccessTypedExpr.create(new BigIntType(), "n_regionkey")),
+        ImmutableList.of(),
+        ImmutableList.of("cnt"),
+        ImmutableList.of(
+            new Aggregate(
+                new CallTypedExpr(
+                    new BigIntType(),
+                    ImmutableList.of(FieldAccessTypedExpr.create(new BigIntType(), input)),
+                    "sum"),
+                ImmutableList.of(new BigIntType()),
+                null,
+                ImmutableList.of(),
+                ImmutableList.of(),
+                false)),
+        false,
+        false,
+        ImmutableList.of(source),
+        null,
+        ImmutableList.of());
   }
 
-  private static String tsvHeader(String tsv) {
+  protected static String tsvHeader(String tsv) {
     final String[] lines = tsvLines(tsv);
     Assert.assertTrue(lines.length > 0);
     return lines[0];
   }
 
-  private static List<String> sortedTsvRows(String tsv) {
+  protected static List<String> sortedTsvRows(String tsv) {
     final String[] lines = tsvLines(tsv);
     return Arrays.stream(lines).skip(1).sorted().collect(Collectors.toList());
   }

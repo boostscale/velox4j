@@ -187,19 +187,29 @@
         <artifactId>maven-resources-plugin</artifactId>
         <version>2.6</version>
       </plugin>
-      <!-- Generates config/GlobalConfig.java from the global knobs of Velox4J. -->
+      <!-- Generates config/GlobalConfig.java and config/QueryConfig.java from Velox4J's knobs. -->
       <plugin>
         <groupId>org.boostscale.knobconf</groupId>
         <artifactId>knobconf-maven-plugin</artifactId>
         <version>${knobconf.version}</version>
-        <configuration>
-          <spec>${project.basedir}/src/main/knobs/global.knobs.toml</spec>
-        </configuration>
         <executions>
           <execution>
+            <id>global-knobs</id>
             <goals>
               <goal>generate</goal>
             </goals>
+            <configuration>
+              <spec>${project.basedir}/src/main/knobs/global.knobs.toml</spec>
+            </configuration>
+          </execution>
+          <execution>
+            <id>query-knobs</id>
+            <goals>
+              <goal>generate</goal>
+            </goals>
+            <configuration>
+              <spec>${project.basedir}/src/main/knobs/query.knobs.toml</spec>
+            </configuration>
           </execution>
         </executions>
       </plugin>

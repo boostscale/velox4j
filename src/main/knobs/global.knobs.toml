@@ -1,5 +1,5 @@
 knobconf = 1
-prefix = "velox4j."
+prefix = "velox4j.global."
 
 [cpp]
 namespace = "velox4j::global_config"
@@ -9,7 +9,7 @@ header = "velox4j/config/GlobalConfig.h"
 class = "org.boostscale.velox4j.config.GlobalConfig"
 
 [[knob]]
-key = "velox4j.init.preset"
+key = "velox4j.global.preset"
 type = "enum"
 enum = "Preset"
 values = ["SPARK", "FLINK"]
@@ -17,7 +17,13 @@ default = "SPARK"
 doc = "The engine whose functions, connectors, file systems and settings Velox4J registers at initialization."
 
 [[knob]]
-key = "velox4j.init.logging.verboseLevel"
+key = "velox4j.global.logging.verboseLevel"
 type = "int32"
 default = 0
 doc = "The verbose logging level of Velox (glog's FLAGS_v)."
+
+[[knob]]
+key = "velox4j.global.driverThreads"
+type = "int32"
+default = 0
+doc = "The number of threads that run the drivers of all PARALLEL-mode queries. 0 means the number of CPU cores."

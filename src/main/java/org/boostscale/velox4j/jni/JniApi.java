@@ -38,8 +38,8 @@ import org.boostscale.velox4j.partition.PartitionFunctionSpec;
 import org.boostscale.velox4j.plan.PlanNode;
 import org.boostscale.velox4j.query.Query;
 import org.boostscale.velox4j.query.QueryExecutor;
-import org.boostscale.velox4j.query.SerialTask;
-import org.boostscale.velox4j.query.SerialTaskStats;
+import org.boostscale.velox4j.query.QueryTask;
+import org.boostscale.velox4j.query.QueryTaskStats;
 import org.boostscale.velox4j.serde.Serde;
 import org.boostscale.velox4j.serializable.ISerializable;
 import org.boostscale.velox4j.serializable.ISerializableCo;
@@ -102,8 +102,8 @@ public final class JniApi {
     return new QueryExecutor(this, jni.createQueryExecutor(queryJson));
   }
 
-  public SerialTask queryExecutorExecute(QueryExecutor executor) {
-    return new SerialTask(this, jni.queryExecutorExecute(executor.id()));
+  public QueryTask queryExecutorExecute(QueryExecutor executor) {
+    return new QueryTask(this, jni.queryExecutorExecute(executor.id()));
   }
 
   // ExportIterator.
@@ -137,20 +137,20 @@ public final class JniApi {
     return new ExternalStreams.BlockingQueue(jni.createBlockingQueue());
   }
 
-  // SerialTask.
-  public static void serialTaskAddSplit(
-      SerialTask serialTask, String planNodeId, int groupId, ConnectorSplit split) {
+  // QueryTask.
+  public static void queryTaskAddSplit(
+      QueryTask queryTask, String planNodeId, int groupId, ConnectorSplit split) {
     final String splitJson = Serde.toJson(split);
-    JniWrapper.serialTaskAddSplit(serialTask.id(), planNodeId, groupId, splitJson);
+    JniWrapper.queryTaskAddSplit(queryTask.id(), planNodeId, groupId, splitJson);
   }
 
-  public static void serialTaskNoMoreSplits(SerialTask serialTask, String planNodeId) {
-    JniWrapper.serialTaskNoMoreSplits(serialTask.id(), planNodeId);
+  public static void queryTaskNoMoreSplits(QueryTask queryTask, String planNodeId) {
+    JniWrapper.queryTaskNoMoreSplits(queryTask.id(), planNodeId);
   }
 
-  public static SerialTaskStats serialTaskCollectStats(SerialTask serialTask) {
-    final String statsJson = JniWrapper.serialTaskCollectStats(serialTask.id());
-    return SerialTaskStats.fromJson(statsJson);
+  public static QueryTaskStats queryTaskCollectStats(QueryTask queryTask) {
+    final String statsJson = JniWrapper.queryTaskCollectStats(queryTask.id());
+    return QueryTaskStats.fromJson(statsJson);
   }
 
   // Variant.

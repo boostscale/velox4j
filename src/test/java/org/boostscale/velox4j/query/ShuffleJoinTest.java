@@ -175,7 +175,7 @@ public class ShuffleJoinTest {
               false);
 
       Query query = new Query(join, Config.empty(), ConnectorConfig.empty());
-      SerialTask task = session.queryOps().execute(query);
+      QueryTask task = session.queryOps().execute(query);
       task.addSplit("left-scan", new ExternalStreamConnectorSplit(ES_CONNECTOR_ID, leftQueue.id()));
       task.addSplit(
           "right-scan", new ExternalStreamConnectorSplit(ES_CONNECTOR_ID, rightQueue.id()));
@@ -266,7 +266,7 @@ public class ShuffleJoinTest {
             false);
 
     Query query = new Query(join, Config.empty(), ConnectorConfig.empty());
-    SerialTask task = session.queryOps().execute(query);
+    QueryTask task = session.queryOps().execute(query);
     task.addSplit("left-scan", new ExternalStreamConnectorSplit(ES_CONNECTOR_ID, leftQueue.id()));
     task.addSplit("right-scan", new ExternalStreamConnectorSplit(ES_CONNECTOR_ID, rightQueue.id()));
     task.noMoreSplits("left-scan");
@@ -286,7 +286,7 @@ public class ShuffleJoinTest {
     TableScanNode scan = newHiveScanNode("scan-" + file.getName(), schema);
     ConnectorSplit split = newHiveSplit(file);
     Query query = new Query(scan, Config.empty(), ConnectorConfig.empty());
-    SerialTask task = session.queryOps().execute(query);
+    QueryTask task = session.queryOps().execute(query);
     task.addSplit(scan.getId(), split);
     task.noMoreSplits(scan.getId());
 

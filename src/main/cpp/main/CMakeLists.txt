@@ -1,3 +1,9 @@
+# Generated code.
+knobconf_generate(velox4j_global_config SPEC
+                  ${CMAKE_CURRENT_LIST_DIR}/../../knobs/global.knobs.toml)
+knobconf_generate(velox4j_query_config SPEC
+                  ${CMAKE_CURRENT_LIST_DIR}/../../knobs/query.knobs.toml)
+
 # Variables.
 set(VELOX4J_SOURCES
     velox4j/init/Init.cc
@@ -10,6 +16,7 @@ set(VELOX4J_SOURCES
     velox4j/lifecycle/ObjectStore.cc
     velox4j/lifecycle/Session.cc
     velox4j/arrow/Arrow.cc
+    velox4j/query/DriverExecutor.cc
     velox4j/query/Query.cc
     velox4j/query/QueryExecutor.cc
     velox4j/connector/ExternalStream.cc
@@ -24,9 +31,12 @@ set(VELOX4J_SOURCES
     velox4j/vector/Vectors.cc)
 set(VELOX4J_INCLUDES ${CMAKE_CURRENT_LIST_DIR} ${velox_SOURCE_DIR}
                      ${JniHelpersLib_SOURCE_DIR})
-knobconf_generate(velox4j_global_config SPEC
-                  ${CMAKE_CURRENT_LIST_DIR}/../../knobs/global.knobs.toml)
-set(VELOX4J_DEPENDENCIES velox JniHelpers JNI::JNI velox4j_global_config)
+set(VELOX4J_DEPENDENCIES
+    velox
+    JniHelpers
+    JNI::JNI
+    velox4j_global_config
+    velox4j_query_config)
 
 # The output library.
 add_library(velox4j_shared SHARED ${VELOX4J_SOURCES})

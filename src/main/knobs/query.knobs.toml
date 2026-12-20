@@ -1,0 +1,23 @@
+knobconf = 1
+prefix = "velox4j.query."
+
+[cpp]
+namespace = "velox4j::query_config"
+header = "velox4j/config/QueryConfig.h"
+
+[java]
+class = "org.boostscale.velox4j.config.QueryConfig"
+
+[[knob]]
+key = "velox4j.query.executionMode"
+type = "enum"
+enum = "ExecutionMode"
+values = ["SERIAL", "PARALLEL"]
+default = "SERIAL"
+doc = "How a query task runs the query: SERIAL on the thread that reads its output, PARALLEL on drivers in the thread pool that velox4j.global.driverThreads sizes."
+
+[[knob]]
+key = "velox4j.query.maxDrivers"
+type = "int32"
+default = 1
+doc = "In PARALLEL execution mode, the number of drivers each pipeline of the query runs. At least 1."

@@ -56,7 +56,11 @@ void JavaAllocationListener::allocationChanged(int64_t diff) {
     return;
   }
   JNIEnv* env = getLocalJNIEnv();
-  env->CallLongMethod(ref_, methodId, diff);
+  env->CallVoidMethod(ref_, methodId, diff);
+  // Rethrows an exception from the listener here, rather than leaving it
+  // pending on a driver thread, where it would break the thread's next JNI
+  // call. The bytes are not counted then, because the change failed.
+  checkException(env);
   usedBytes_ += diff;
   while (true) {
     int64_t savedPeakBytes = peakBytes_;

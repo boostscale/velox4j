@@ -31,7 +31,7 @@ public class QueryExecutor implements CppObject {
     return id;
   }
 
-  public SerialTask execute() {
+  public QueryTask execute() {
     return jniApi.queryExecutorExecute(this);
   }
 }

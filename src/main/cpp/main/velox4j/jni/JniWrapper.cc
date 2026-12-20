@@ -138,7 +138,7 @@ jlong queryExecutorExecute(
   auto exec = ObjectStore::retrieve<QueryExecutor>(queryExecutorId);
   return sessionOf(env, javaThis)
       ->objectStore()
-      ->save<SerialTask>(exec->execute());
+      ->save<QueryTask>(exec->execute());
   JNI_METHOD_END(kInvalidObjectHandle)
 }
 
@@ -195,7 +195,7 @@ jlong createBlockingQueue(JNIEnv* env, jobject javaThis) {
   JNI_METHOD_END(kInvalidObjectHandle)
 }
 
-void serialTaskAddSplit(
+void queryTaskAddSplit(
     JNIEnv* env,
     jclass clazz,
     jlong stId,
@@ -203,33 +203,33 @@ void serialTaskAddSplit(
     jint groupId,
     jstring connectorSplitJson) {
   JNI_METHOD_START
-  auto serialTask = ObjectStore::retrieve<SerialTask>(stId);
+  auto queryTask = ObjectStore::retrieve<QueryTask>(stId);
   spotify::jni::JavaString jPlanNodeId{env, planNodeId};
   spotify::jni::JavaString jConnectorSplitJson{env, connectorSplitJson};
   auto jConnectorSplitDynamic = folly::parseJson(jConnectorSplitJson.get());
   auto connectorSplit = std::const_pointer_cast<connector::ConnectorSplit>(
       ISerializable::deserialize<connector::ConnectorSplit>(
           jConnectorSplitDynamic));
-  serialTask->addSplit(jPlanNodeId.get(), groupId, connectorSplit);
+  queryTask->addSplit(jPlanNodeId.get(), groupId, connectorSplit);
   JNI_METHOD_END()
 }
 
-void serialTaskNoMoreSplits(
+void queryTaskNoMoreSplits(
     JNIEnv* env,
     jclass clazz,
     jlong stId,
     jstring planNodeId) {
   JNI_METHOD_START
-  auto serialTask = ObjectStore::retrieve<SerialTask>(stId);
+  auto queryTask = ObjectStore::retrieve<QueryTask>(stId);
   spotify::jni::JavaString jPlanNodeId{env, planNodeId};
-  serialTask->noMoreSplits(jPlanNodeId.get());
+  queryTask->noMoreSplits(jPlanNodeId.get());
   JNI_METHOD_END()
 }
 
-jstring serialTaskCollectStats(JNIEnv* env, jclass clazz, jlong stId) {
+jstring queryTaskCollectStats(JNIEnv* env, jclass clazz, jlong stId) {
   JNI_METHOD_START
-  auto serialTask = ObjectStore::retrieve<SerialTask>(stId);
-  const auto stats = serialTask->collectStats();
+  auto queryTask = ObjectStore::retrieve<QueryTask>(stId);
+  const auto stats = queryTask->collectStats();
   const auto statsDynamic = stats->toJson();
   const auto statsJson = folly::toPrettyJson(statsDynamic);
   return env->NewStringUTF(statsJson.data());
@@ -938,8 +938,8 @@ void JniWrapper::initialize(JNIEnv* env) {
   addNativeMethod(
       "createBlockingQueue", (void*)createBlockingQueue, kTypeLong, nullptr);
   addNativeMethod(
-      "serialTaskAddSplit",
-      (void*)serialTaskAddSplit,
+      "queryTaskAddSplit",
+      (void*)queryTaskAddSplit,
       kTypeVoid,
       kTypeLong,
       kTypeString,
@@ -947,15 +947,15 @@ void JniWrapper::initialize(JNIEnv* env) {
       kTypeString,
       nullptr);
   addNativeMethod(
-      "serialTaskNoMoreSplits",
-      (void*)serialTaskNoMoreSplits,
+      "queryTaskNoMoreSplits",
+      (void*)queryTaskNoMoreSplits,
       kTypeVoid,
       kTypeLong,
       kTypeString,
       nullptr);
   addNativeMethod(
-      "serialTaskCollectStats",
-      (void*)serialTaskCollectStats,
+      "queryTaskCollectStats",
+      (void*)queryTaskCollectStats,
       kTypeString,
       kTypeLong,
       nullptr);
