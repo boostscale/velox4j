@@ -33,9 +33,9 @@ public class ConfigureTest {
   public void testConfigureRejectsInvalidValue() {
     IllegalArgumentException e =
         Assert.assertThrows(
-            IllegalArgumentException.class, () -> Velox4j.configure("velox4j.init.preset", "0"));
+            IllegalArgumentException.class, () -> Velox4j.configure("velox4j.global.preset", "0"));
     Assert.assertEquals(
-        "Invalid value '0' for knob 'velox4j.init.preset', expected one of SPARK, FLINK",
+        "Invalid value '0' for knob 'velox4j.global.preset', expected one of SPARK, FLINK",
         e.getMessage());
   }
 }

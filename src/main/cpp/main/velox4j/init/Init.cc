@@ -199,7 +199,7 @@ void initialize(const std::shared_ptr<ConfigArray>& configArray) {
   init([&]() -> void {
     const global_config::Knobs values =
         global_config::parse(configArray->toMap());
-    switch (values.get(global_config::INIT_PRESET)) {
+    switch (values.get(global_config::PRESET)) {
       case global_config::Preset::SPARK:
         initForSpark();
         break;
@@ -207,7 +207,7 @@ void initialize(const std::shared_ptr<ConfigArray>& configArray) {
         initForFlink();
         break;
     }
-    FLAGS_v = values.get(global_config::INIT_LOGGING_VERBOSE_LEVEL);
+    FLAGS_v = values.get(global_config::LOGGING_VERBOSE_LEVEL);
   });
 }
 } // namespace velox4j

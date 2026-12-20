@@ -21,8 +21,8 @@ inline void testingEnsureInitializedForSpark() {
   static std::once_flag flag;
   auto conf = std::make_shared<ConfigArray>(
       std::vector<std::pair<std::string, std::string>>{
-          {global_config::INIT_PRESET.key(),
-           global_config::INIT_PRESET.format(global_config::Preset::SPARK)}});
+          {global_config::PRESET.key(),
+           global_config::PRESET.format(global_config::Preset::SPARK)}});
   std::call_once(flag, [&]() { initialize(conf); });
 }
 } // namespace velox4j
