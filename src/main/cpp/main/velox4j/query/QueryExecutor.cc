@@ -13,6 +13,7 @@
  */
 
 #include "velox4j/query/QueryExecutor.h"
+#include <folly/executors/InlineExecutor.h>
 
 #include <velox/exec/Operator.h>
 #include <velox/exec/PlanNodeStats.h>
@@ -47,7 +48,7 @@ QueryTask::QueryTask(
   // parseByPrefix() leaves to Velox.
   const query_config::Knobs knobs =
       query_config::parseByPrefix(query_->queryConfig()->toMap());
-  parallel_ = knobs.get(query_config::EXECUTION_MODE) ==
+  const bool parallel = knobs.get(query_config::EXECUTION_MODE) ==
       query_config::ExecutionMode::PARALLEL;
   const int32_t maxDrivers = knobs.get(query_config::MAX_DRIVERS);
   VELOX_USER_CHECK_GE(
@@ -56,7 +57,7 @@ QueryTask::QueryTask(
   exec::CursorParameters params;
   params.planNode = query_->plan();
   params.queryCtx = core::QueryCtx::create(
-      parallel_ ? driverExecutor() : nullptr,
+      parallel ? driverExecutor() : nullptr,
       core::QueryConfig{query_->queryConfig()->toMap()},
       query_->connectorConfig()->toMap(),
       cache::AsyncDataCache::getInstance(),
@@ -68,7 +69,7 @@ QueryTask::QueryTask(
       nullptr,
       fmt::format("Query Context - EID {}", std::to_string(eid)));
   params.taskIdPrefix = fmt::format("Task - EID {}", std::to_string(eid));
-  if (parallel_) {
+  if (parallel) {
     params.serialExecution = false;
     params.maxDrivers = maxDrivers;
     // Copies each batch into this pool, which loads its lazy vectors on the
@@ -94,9 +95,7 @@ QueryTask::QueryTask(
 QueryTask::~QueryTask() {
   // Waits for the drivers to stop, because the parallel cursor does not, and a
   // running driver still uses the memory pools of this task.
-  if (parallel_) {
-    cursor_->task()->requestCancel().wait();
-  }
+  cursor_->task()->requestCancel().wait();
 }
 
 ExportIterator::State QueryTask::advance() {
@@ -144,40 +143,32 @@ std::unique_ptr<QueryTaskStats> QueryTask::collectStats() {
 
 ExportIterator::State QueryTask::next(bool wait) {
   while (true) {
-    if (future_.valid()) {
-      if (parallel_) {
-        // The parallel cursor must not be asked again before the future is
-        // fulfilled, which it is on output, end of output or error.
-        if (!future_.isReady()) {
-          if (!wait) {
-            return State::BLOCKED;
-          }
-          future_.wait();
-        }
-      } else if (wait) {
-        VLOG(2) << "Velox task " << cursor_->task()->taskId()
-                << " is busy when ::next() is called. Will wait and try "
-                   "again. Task state: "
-                << taskStateString(cursor_->task()->state());
-        // Waits at most a second before asking again, because Velox doesn't
-        // propagate a serial task's async driver errors to the future.
-        // https://github.com/facebookincubator/velox/blob/9a5946a09780020c1da86c37e8c377e2585d6800/velox/exec/Task.cpp#L3279
-        std::move(future_).wait(std::chrono::seconds(1));
+    // Asks the cursor again only once the future is fulfilled, because the
+    // parallel cursor must not be asked before.
+    while (future_.valid() && !future_.isReady()) {
+      // Throws the error of a task that another thread terminated, because
+      // its future may then stay unfulfilled.
+      if (const auto error = cursor_->task()->error()) {
+        std::rethrow_exception(error);
       }
-      // A serial task that is not waited for is asked again, so its errors
-      // surface to a caller that polls.
-      future_ = ContinueFuture::makeEmpty();
+      if (!wait) {
+        return State::BLOCKED;
+      }
+      future_.wait(std::chrono::seconds(1));
     }
-    if (cursor_->moveNext(&future_)) {
+    ContinueFuture future = ContinueFuture::makeEmpty();
+    if (cursor_->moveNext(&future)) {
       pending_ = cursor_->current();
       return State::AVAILABLE;
     }
-    if (!future_.valid()) {
+    if (!future.valid()) {
+      // Waits for the drivers to close, because the parallel cursor ends once
+      // they have produced their output, and a driver adds its stats to the
+      // task only when it closes. A serial task's drivers are closed already.
+      cursor_->task()->allDriversClosedFuture().wait();
       return State::FINISHED;
     }
-    if (!wait) {
-      return State::BLOCKED;
-    }
+    future_ = std::move(future).via(&folly::InlineExecutor::instance());
   }
 }
 

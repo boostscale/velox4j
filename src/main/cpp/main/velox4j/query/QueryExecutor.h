@@ -64,21 +64,20 @@ class QueryTask : public ExportIterator {
   std::unique_ptr<QueryTaskStats> collectStats();
 
  private:
-  // Asks the cursor for the next batch. If `wait`, keeps waiting and asking
-  // while the task is blocked, so the result is never BLOCKED.
+  // Asks the cursor for the next batch. If `wait`, keeps waiting while the
+  // task is blocked, so the result is never BLOCKED.
   State next(bool wait);
 
   void saveDrivers();
 
   MemoryManager* const memoryManager_;
   const std::shared_ptr<const Query> query_;
-  bool parallel_{false};
   std::unique_ptr<facebook::velox::exec::TaskCursor> cursor_;
   std::vector<std::shared_ptr<facebook::velox::exec::Driver>> drivers_{};
   // Valid after the cursor reports that the task is blocked: fulfilled when it
-  // may make progress again.
-  facebook::velox::ContinueFuture future_{
-      facebook::velox::ContinueFuture::makeEmpty()};
+  // may make progress again. A folly::Future rather than a ContinueFuture,
+  // because only a Future can be waited for with a timeout more than once.
+  folly::Future<folly::Unit> future_{folly::Future<folly::Unit>::makeEmpty()};
   // The state wait() found, which the next advance() returns.
   bool hasPendingState_{false};
   State pendingState_{State::BLOCKED};
