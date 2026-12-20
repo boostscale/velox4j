@@ -212,7 +212,6 @@ public abstract class QueryTest {
     final File file = NATION_FILE.file();
     final RowType outputType = NATION_FILE.schema();
     final TableScanNode scanNode = newSampleTableScanNode("id-1", outputType);
-    ;
     final ConnectorSplit split = newSampleSplit(file);
     final AggregationNode aggregationNode =
         newSampleAggregationNodeSumNationKeyByRegionKey("id-2", scanNode);
@@ -232,7 +231,6 @@ public abstract class QueryTest {
     final File file = NATION_FILE.file();
     final RowType outputType = NATION_FILE.schema();
     final TableScanNode scanNode = newSampleTableScanNode("id-1", outputType);
-    ;
     final ConnectorSplit split = newSampleSplit(file);
     final AggregationNode aggregationNode =
         newSampleAggregationNodeSumNationKeyByRegionKey("id-2", scanNode);
