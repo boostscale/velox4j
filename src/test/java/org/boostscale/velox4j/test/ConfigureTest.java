@@ -11,14 +11,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.boostscale.velox4j;
+package org.boostscale.velox4j.test;
 
 import org.junit.Assert;
 import org.junit.Test;
 
+import org.boostscale.velox4j.Velox4j;
+
 // Each test is rejected before configure() changes anything, so it runs whether
 // or not other tests initialized Velox4J.
-public class Velox4jTest {
+public class ConfigureTest {
   @Test
   public void testConfigureRejectsUnknownKey() {
     IllegalArgumentException e =
