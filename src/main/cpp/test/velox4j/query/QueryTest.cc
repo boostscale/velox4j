@@ -121,15 +121,15 @@ TEST_F(QueryTest, fuzzer) {
           std::vector<
               std::pair<std::string, std::shared_ptr<const ConfigArray>>>({})));
   auto executor = std::make_shared<QueryExecutor>(memoryManager_.get(), query);
-  auto serialTask = executor->execute();
+  auto queryTask = executor->execute();
 
   const auto fuzzerSplits = makeFuzzerSplits(rowsPerSplit, numSplits);
   for (const auto& s : fuzzerSplits) {
-    serialTask->addSplit(plan->id(), s.groupId, s.connectorSplit);
+    queryTask->addSplit(plan->id(), s.groupId, s.connectorSplit);
   }
-  serialTask->noMoreSplits(plan->id());
+  queryTask->noMoreSplits(plan->id());
 
-  auto vectors = collect(*serialTask);
+  auto vectors = collect(*queryTask);
 
   size_t actualRows = 0;
   for (const auto& v : vectors) {

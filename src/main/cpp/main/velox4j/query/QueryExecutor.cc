@@ -25,16 +25,16 @@ namespace velox4j {
 
 using namespace facebook::velox;
 
-SerialTaskStats::SerialTaskStats(const exec::TaskStats& taskStats)
+QueryTaskStats::QueryTaskStats(const exec::TaskStats& taskStats)
     : taskStats_(taskStats) {}
 
-folly::dynamic SerialTaskStats::toJson() const {
+folly::dynamic QueryTaskStats::toJson() const {
   folly::dynamic obj = folly::dynamic::object;
   obj["planStats"] = exec::toPlanStatsJson(taskStats_);
   return obj;
 }
 
-SerialTask::SerialTask(
+QueryTask::QueryTask(
     MemoryManager* memoryManager,
     std::shared_ptr<const Query> query)
     : memoryManager_(memoryManager), query_(std::move(query)) {
@@ -73,7 +73,7 @@ SerialTask::SerialTask(
   saveDrivers();
 }
 
-SerialTask::~SerialTask() {
+QueryTask::~QueryTask() {
   if (task_ != nullptr && task_->isRunning()) {
     // FIXME: Calling .wait() may take no effect in single thread execution
     //  mode.
@@ -81,7 +81,7 @@ SerialTask::~SerialTask() {
   }
 }
 
-ExportIterator::State SerialTask::advance() {
+ExportIterator::State QueryTask::advance() {
   if (hasPendingState_) {
     hasPendingState_ = false;
     return pendingState_;
@@ -90,25 +90,25 @@ ExportIterator::State SerialTask::advance() {
   return advance0(false);
 }
 
-void SerialTask::wait() {
+void QueryTask::wait() {
   VELOX_CHECK(!hasPendingState_);
   VELOX_CHECK_NULL(pending_);
   pendingState_ = advance0(true);
   hasPendingState_ = true;
 }
 
-RowVectorPtr SerialTask::get() {
+RowVectorPtr QueryTask::get() {
   VELOX_CHECK(!hasPendingState_);
   VELOX_CHECK_NOT_NULL(
       pending_,
-      "SerialTask: No pending row vector to return. Make sure the "
+      "QueryTask: No pending row vector to return. Make sure the "
       "iterator is available via member function advance() first");
   const auto out = pending_;
   pending_ = nullptr;
   return out;
 }
 
-void SerialTask::addSplit(
+void QueryTask::addSplit(
     const core::PlanNodeId& planNodeId,
     int32_t groupId,
     std::shared_ptr<connector::ConnectorSplit> connectorSplit) {
@@ -116,16 +116,16 @@ void SerialTask::addSplit(
   task_->addSplit(planNodeId, exec::Split{std::move(cs), groupId});
 }
 
-void SerialTask::noMoreSplits(const core::PlanNodeId& planNodeId) {
+void QueryTask::noMoreSplits(const core::PlanNodeId& planNodeId) {
   task_->noMoreSplits(planNodeId);
 }
 
-std::unique_ptr<SerialTaskStats> SerialTask::collectStats() {
+std::unique_ptr<QueryTaskStats> QueryTask::collectStats() {
   const auto stats = task_->taskStats();
-  return std::make_unique<SerialTaskStats>(stats);
+  return std::make_unique<QueryTaskStats>(stats);
 }
 
-ExportIterator::State SerialTask::advance0(bool wait) {
+ExportIterator::State QueryTask::advance0(bool wait) {
   while (true) {
     auto future = ContinueFuture::makeEmpty();
     auto out = task_->next(&future);
@@ -154,7 +154,7 @@ ExportIterator::State SerialTask::advance0(bool wait) {
   }
 }
 
-void SerialTask::saveDrivers() {
+void QueryTask::saveDrivers() {
   if (drivers_.empty()) {
     // Save driver references in the first run.
     //
@@ -178,7 +178,7 @@ QueryExecutor::QueryExecutor(
     std::shared_ptr<const Query> query)
     : memoryManager_(memoryManager), query_(query) {}
 
-std::unique_ptr<SerialTask> QueryExecutor::execute() const {
-  return std::make_unique<SerialTask>(memoryManager_, query_);
+std::unique_ptr<QueryTask> QueryExecutor::execute() const {
+  return std::make_unique<QueryTask>(memoryManager_, query_);
 }
 } // namespace velox4j

@@ -68,13 +68,13 @@ final class JniWrapper {
 
   native long createBlockingQueue();
 
-  // For SerialTask.
-  static native void serialTaskAddSplit(
+  // For QueryTask.
+  static native void queryTaskAddSplit(
       long id, String planNodeId, int groupId, String connectorSplitJson);
 
-  static native void serialTaskNoMoreSplits(long id, String planNodeId);
+  static native void queryTaskNoMoreSplits(long id, String planNodeId);
 
-  static native String serialTaskCollectStats(long id);
+  static native String queryTaskCollectStats(long id);
 
   // For Variant.
   static native String variantInferType(String json);

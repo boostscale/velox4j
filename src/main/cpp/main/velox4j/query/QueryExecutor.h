@@ -23,11 +23,11 @@
 
 namespace velox4j {
 
-/// SerialTaskStats is a JSON-able object that wraps the task stats
+/// QueryTaskStats is a JSON-able object that wraps the task stats
 /// fetched from a Velox task.
-class SerialTaskStats {
+class QueryTaskStats {
  public:
-  SerialTaskStats(const facebook::velox::exec::TaskStats& taskStats);
+  QueryTaskStats(const facebook::velox::exec::TaskStats& taskStats);
 
   folly::dynamic toJson() const;
 
@@ -37,11 +37,11 @@ class SerialTaskStats {
 
 /// An ExportIterator implementation that is backed by a Velox task which is
 /// executed in serial execution mode.
-class SerialTask : public ExportIterator {
+class QueryTask : public ExportIterator {
  public:
-  SerialTask(MemoryManager* memoryManager, std::shared_ptr<const Query> query);
+  QueryTask(MemoryManager* memoryManager, std::shared_ptr<const Query> query);
 
-  ~SerialTask() override;
+  ~QueryTask() override;
 
   State advance() override;
 
@@ -57,7 +57,7 @@ class SerialTask : public ExportIterator {
 
   void noMoreSplits(const facebook::velox::core::PlanNodeId& planNodeId);
 
-  std::unique_ptr<SerialTaskStats> collectStats();
+  std::unique_ptr<QueryTaskStats> collectStats();
 
  private:
   State advance0(bool wait);
@@ -79,8 +79,8 @@ class QueryExecutor {
       MemoryManager* memoryManager,
       std::shared_ptr<const Query> query);
 
-  // Executes the query. A SerialTask will be returned.
-  std::unique_ptr<SerialTask> execute() const;
+  // Executes the query. A QueryTask will be returned.
+  std::unique_ptr<QueryTask> execute() const;
 
  private:
   MemoryManager* const memoryManager_;

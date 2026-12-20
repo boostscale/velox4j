@@ -25,19 +25,19 @@ import com.google.common.base.Preconditions;
 import org.boostscale.velox4j.exception.VeloxException;
 import org.boostscale.velox4j.serde.Serde;
 
-public class SerialTaskStats {
+public class QueryTaskStats {
   private final ArrayNode planStatsDynamic;
 
-  private SerialTaskStats(JsonNode planStatsDynamic) {
+  private QueryTaskStats(JsonNode planStatsDynamic) {
     this.planStatsDynamic = (ArrayNode) planStatsDynamic;
   }
 
-  public static SerialTaskStats fromJson(String statsJson) {
+  public static QueryTaskStats fromJson(String statsJson) {
     final JsonNode dynamic = Serde.parseTree(statsJson);
     final JsonNode planStatsDynamic =
         Preconditions.checkNotNull(
             dynamic.get("planStats"), "Plan statistics not found in task statistics");
-    return new SerialTaskStats(planStatsDynamic);
+    return new QueryTaskStats(planStatsDynamic);
   }
 
   public ObjectNode planStats(String planNodeId) {

@@ -35,7 +35,7 @@ import org.boostscale.velox4j.iterator.CloseableIterator;
 import org.boostscale.velox4j.iterator.ExportIterators;
 import org.boostscale.velox4j.plan.TableScanNode;
 import org.boostscale.velox4j.query.Query;
-import org.boostscale.velox4j.query.SerialTask;
+import org.boostscale.velox4j.query.QueryTask;
 import org.boostscale.velox4j.session.Session;
 import org.boostscale.velox4j.test.SampleQueryTests;
 import org.boostscale.velox4j.test.Velox4jTests;
@@ -165,7 +165,7 @@ public class MemoryPoolNameCollisionTest {
             new ExternalStreamTableHandle("connector-external-stream"),
             ImmutableList.of());
     Query query = new Query(scanNode, Config.empty(), ConnectorConfig.empty());
-    SerialTask task = session.queryOps().execute(query);
+    QueryTask task = session.queryOps().execute(query);
     task.addSplit(
         scanNode.getId(),
         new ExternalStreamConnectorSplit("connector-external-stream", queue.id()));

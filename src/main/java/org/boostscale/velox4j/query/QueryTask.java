@@ -22,11 +22,11 @@ import org.boostscale.velox4j.jni.JniApi;
  * An export-iterator implementation that is backed by a Velox task that runs in serial execution
  * mode.
  */
-public class SerialTask implements ExportIterator {
+public class QueryTask implements ExportIterator {
   private final JniApi jniApi;
   private final long id;
 
-  public SerialTask(JniApi jniApi, long id) {
+  public QueryTask(JniApi jniApi, long id) {
     this.jniApi = jniApi;
     this.id = id;
   }
@@ -52,14 +52,14 @@ public class SerialTask implements ExportIterator {
   }
 
   public void addSplit(String planNodeId, ConnectorSplit split) {
-    JniApi.serialTaskAddSplit(this, planNodeId, -1, split);
+    JniApi.queryTaskAddSplit(this, planNodeId, -1, split);
   }
 
   public void noMoreSplits(String planNodeId) {
-    JniApi.serialTaskNoMoreSplits(this, planNodeId);
+    JniApi.queryTaskNoMoreSplits(this, planNodeId);
   }
 
-  public SerialTaskStats collectStats() {
-    return JniApi.serialTaskCollectStats(this);
+  public QueryTaskStats collectStats() {
+    return JniApi.queryTaskCollectStats(this);
   }
 }
