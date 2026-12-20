@@ -41,9 +41,9 @@ QueryTask::QueryTask(
   static std::atomic<uint32_t> executionId{
       0}; // Velox query ID, same with taskId.
   const uint32_t eid = executionId++;
-  core::PlanFragment planFragment{
-      query_->plan(), core::ExecutionStrategy::kUngrouped, 1, {}};
-  std::shared_ptr<core::QueryCtx> queryCtx = core::QueryCtx::create(
+  exec::CursorParameters params;
+  params.planNode = query_->plan();
+  params.queryCtx = core::QueryCtx::create(
       nullptr,
       core::QueryConfig{query_->queryConfig()->toMap()},
       query_->connectorConfig()->toMap(),
@@ -55,30 +55,13 @@ QueryTask::QueryTask(
           ->shared_from_this(),
       nullptr,
       fmt::format("Query Context - EID {}", std::to_string(eid)));
-
-  auto task = exec::Task::create(
-      fmt::format("Task - EID {}", std::to_string(eid)),
-      std::move(planFragment),
-      0,
-      std::move(queryCtx),
-      exec::Task::ExecutionMode::kSerial);
-
-  task_ = task;
-
-  if (!task_->supportSerialExecutionMode()) {
-    VELOX_FAIL(
-        "Task doesn't support single threaded execution: " + task->toString());
-  }
-
+  params.taskIdPrefix = fmt::format("Task - EID {}", std::to_string(eid));
+  params.serialExecution = true;
+  // Returns the task's own vectors, without copying them. saveDrivers() keeps
+  // a lazy vector loadable after the task finishes.
+  params.copyResult = false;
+  cursor_ = exec::TaskCursor::create(params);
   saveDrivers();
-}
-
-QueryTask::~QueryTask() {
-  if (task_ != nullptr && task_->isRunning()) {
-    // FIXME: Calling .wait() may take no effect in single thread execution
-    //  mode.
-    task_->requestCancel().wait();
-  }
 }
 
 ExportIterator::State QueryTask::advance() {
@@ -87,18 +70,17 @@ ExportIterator::State QueryTask::advance() {
     return pendingState_;
   }
   VELOX_CHECK_NULL(pending_);
-  return advance0(false);
+  return next(false);
 }
 
 void QueryTask::wait() {
   VELOX_CHECK(!hasPendingState_);
   VELOX_CHECK_NULL(pending_);
-  pendingState_ = advance0(true);
+  pendingState_ = next(true);
   hasPendingState_ = true;
 }
 
 RowVectorPtr QueryTask::get() {
-  VELOX_CHECK(!hasPendingState_);
   VELOX_CHECK_NOT_NULL(
       pending_,
       "QueryTask: No pending row vector to return. Make sure the "
@@ -113,64 +95,56 @@ void QueryTask::addSplit(
     int32_t groupId,
     std::shared_ptr<connector::ConnectorSplit> connectorSplit) {
   auto cs = connectorSplit;
-  task_->addSplit(planNodeId, exec::Split{std::move(cs), groupId});
+  cursor_->task()->addSplit(planNodeId, exec::Split{std::move(cs), groupId});
 }
 
 void QueryTask::noMoreSplits(const core::PlanNodeId& planNodeId) {
-  task_->noMoreSplits(planNodeId);
+  cursor_->task()->noMoreSplits(planNodeId);
 }
 
 std::unique_ptr<QueryTaskStats> QueryTask::collectStats() {
-  const auto stats = task_->taskStats();
+  const auto stats = cursor_->task()->taskStats();
   return std::make_unique<QueryTaskStats>(stats);
 }
 
-ExportIterator::State QueryTask::advance0(bool wait) {
+ExportIterator::State QueryTask::next(bool wait) {
   while (true) {
     auto future = ContinueFuture::makeEmpty();
-    auto out = task_->next(&future);
-    if (!future.valid()) {
-      // Velox task is not blocked and a row vector should be gotten.
-      if (out == nullptr) {
-        return State::FINISHED;
-      }
-      pending_ = std::move(out);
+    if (cursor_->moveNext(&future)) {
+      pending_ = cursor_->current();
       return State::AVAILABLE;
+    }
+    if (!future.valid()) {
+      return State::FINISHED;
     }
     if (!wait) {
       return State::BLOCKED;
     }
-    // Wait for Velox task to respond.
-    VLOG(2) << "Velox task " << task_->taskId()
+    VLOG(2) << "Velox task " << cursor_->task()->taskId()
             << " is busy when ::next() is called. Will wait and try again. "
                "Task state: "
-            << taskStateString(task_->state());
-    VELOX_CHECK_NULL(
-        out, "Expected to wait but still got non-null output from Velox task");
-    // Avoid waiting forever because Velox doesn't propagate
-    // Driver's async errors directly to Task::next.
+            << taskStateString(cursor_->task()->state());
+    // Waits at most a second before asking again, because Velox doesn't
+    // propagate a driver's async errors to the future.
     // https://github.com/facebookincubator/velox/blob/9a5946a09780020c1da86c37e8c377e2585d6800/velox/exec/Task.cpp#L3279
     std::move(future).wait(std::chrono::seconds(1));
   }
 }
 
 void QueryTask::saveDrivers() {
-  if (drivers_.empty()) {
-    // Save driver references in the first run.
-    //
-    // Doing this will prevent the planned operators in drivers from being
-    // destroyed together with the drivers themselves in the last call to
-    // Task::next (see
-    // https://github.com/facebookincubator/velox/blob/4adec182144e23d7c7d6422e0090d5b59eb32b86/velox/exec/Driver.cpp#L727C13-L727C18),
-    // so if a lazy vector is not loaded while the scan is drained, a meaningful
-    // error
-    // (https://github.com/facebookincubator/velox/blob/7af0fce2c27424fbdec1974d96bb1a6d1296419d/velox/dwio/common/ColumnLoader.cpp#L32-L35)
-    // can be thrown when the vector is being loaded rather than just crashing
-    // the process with "pure virtual function call" or so.
-    task_->testingVisitDrivers([&](exec::Driver* driver) -> void {
-      drivers_.push_back(driver->shared_from_this());
-    });
-  }
+  // Doing this will prevent the planned operators in drivers from being
+  // destroyed together with the drivers themselves in the last call to
+  // Task::next (see
+  // https://github.com/facebookincubator/velox/blob/4adec182144e23d7c7d6422e0090d5b59eb32b86/velox/exec/Driver.cpp#L727C13-L727C18),
+  // so if a lazy vector is not loaded while the scan is drained, a meaningful
+  // error
+  // (https://github.com/facebookincubator/velox/blob/7af0fce2c27424fbdec1974d96bb1a6d1296419d/velox/dwio/common/ColumnLoader.cpp#L32-L35)
+  // can be thrown when the vector is being loaded rather than just crashing
+  // the process with "pure virtual function call" or so. A serial task creates
+  // its drivers when it is created, so they all exist here.
+  cursor_->task()->testingVisitDrivers([&](exec::Driver* driver) -> void {
+    drivers_.push_back(driver->shared_from_this());
+  });
 }
 
 QueryExecutor::QueryExecutor(

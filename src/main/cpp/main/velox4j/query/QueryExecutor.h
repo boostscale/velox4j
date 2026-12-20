@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include <velox/exec/Cursor.h>
 #include <velox/exec/Driver.h>
 #include <velox/exec/TaskStats.h>
 
@@ -35,13 +36,11 @@ class QueryTaskStats {
   facebook::velox::exec::TaskStats taskStats_;
 };
 
-/// An ExportIterator implementation that is backed by a Velox task which is
-/// executed in serial execution mode.
+/// An ExportIterator implementation that is backed by a Velox task cursor
+/// (exec::TaskCursor), which runs the query's plan in serial execution mode.
 class QueryTask : public ExportIterator {
  public:
   QueryTask(MemoryManager* memoryManager, std::shared_ptr<const Query> query);
-
-  ~QueryTask() override;
 
   State advance() override;
 
@@ -60,14 +59,17 @@ class QueryTask : public ExportIterator {
   std::unique_ptr<QueryTaskStats> collectStats();
 
  private:
-  State advance0(bool wait);
+  // Asks the cursor for the next batch. If `wait`, keeps asking while the task
+  // is blocked, so the result is never BLOCKED.
+  State next(bool wait);
 
   void saveDrivers();
 
   MemoryManager* const memoryManager_;
-  std::shared_ptr<const Query> query_;
-  std::shared_ptr<facebook::velox::exec::Task> task_;
+  const std::shared_ptr<const Query> query_;
+  std::unique_ptr<facebook::velox::exec::TaskCursor> cursor_;
   std::vector<std::shared_ptr<facebook::velox::exec::Driver>> drivers_{};
+  // The state wait() found, which the next advance() returns.
   bool hasPendingState_{false};
   State pendingState_{State::BLOCKED};
   facebook::velox::RowVectorPtr pending_{nullptr};
