@@ -76,6 +76,10 @@ class QueryTask : public ExportIterator {
   // Runs the task's work in PARALLEL mode, and is null in SERIAL mode. Declared
   // before cursor_, so it waits for the task's work after the cursor is gone.
   std::unique_ptr<DrainingExecutor> executor_;
+  // Preloads splits and prefetches file data for the task's Hive connectors,
+  // and is null if Velox4J has no IO threads. Declared before cursor_, so it
+  // waits for the task's reads after the cursor is gone.
+  std::unique_ptr<DrainingExecutor> ioExecutor_;
   std::unique_ptr<facebook::velox::exec::TaskCursor> cursor_;
   std::vector<std::shared_ptr<facebook::velox::exec::Driver>> drivers_{};
   // Valid after the cursor reports that the task is blocked: fulfilled when it

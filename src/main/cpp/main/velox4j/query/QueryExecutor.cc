@@ -19,7 +19,9 @@
 #include <velox/exec/PlanNodeStats.h>
 #include <velox/exec/Task.h>
 #include "velox4j/config/QueryConfig.h"
+#include "velox4j/connector/Connectors.h"
 #include "velox4j/query/DriverExecutor.h"
+#include "velox4j/query/IoExecutor.h"
 #include "velox4j/query/Query.h"
 
 #include <utility>
@@ -72,6 +74,12 @@ QueryTask::QueryTask(
           ->shared_from_this(),
       nullptr,
       fmt::format("Query Context - EID {}", std::to_string(eid)));
+  if (auto* io = ioExecutor()) {
+    ioExecutor_ = std::make_unique<DrainingExecutor>(io);
+  }
+  params.queryCtx->setRegistry(
+      connector::ConnectorRegistry::kRegistryKey,
+      newConnectors(ioExecutor_.get()));
   params.taskIdPrefix = fmt::format("Task - EID {}", std::to_string(eid));
   if (parallel) {
     params.serialExecution = false;

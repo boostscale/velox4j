@@ -27,3 +27,9 @@ key = "velox4j.global.driverThreads"
 type = "int32"
 default = 0
 doc = "The number of threads that run the drivers of all PARALLEL-mode queries. 0 means the number of CPU cores."
+
+[[knob]]
+key = "velox4j.global.ioThreads"
+type = "int32"
+default = 0
+doc = "The number of threads that preload splits and prefetch file data for the file connector. 0 means none, so drivers read files themselves."
