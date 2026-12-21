@@ -258,6 +258,22 @@ public abstract class QueryTest {
   }
 
   @Test
+  public void testTableScanPreloadsSplits() {
+    final File file = NATION_FILE.file();
+    final TableScanNode scanNode = newSampleTableScanNode("id-1", NATION_FILE.schema());
+    final Query query = new Query(scanNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask queryTask = session.queryOps().execute(query);
+    for (int i = 0; i < 8; i++) {
+      queryTask.addSplit(scanNode.getId(), newSampleSplit(file));
+    }
+    queryTask.noMoreSplits(scanNode.getId());
+    ExportIteratorTests.collect(queryTask);
+    final JsonNode scanStats = planStats(queryTask.collectStats(), "id-1");
+    Assert.assertEquals(8 * 25, scanStats.get("outputRows").asInt());
+    Assert.assertTrue(scanStats.get("customStats").has("preloadedSplits"));
+  }
+
+  @Test
   public void testExternalStreamFromJavaIterator() {
     final String json = SampleQueryTests.readQueryJson();
     final ExportIterator sampleIn = session.queryOps().execute(Serde.fromJson(json, Query.class));

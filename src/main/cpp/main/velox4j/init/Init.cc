@@ -15,9 +15,9 @@
 #include "velox4j/init/Init.h"
 #include <velox/common/memory/Memory.h>
 #include <velox/connectors/common/FileConfig.h>
+#include <velox/connectors/hive/HiveConfig.h>
 #include <velox/connectors/hive/HiveConnector.h>
-#include <velox/connectors/hive/HiveConnectorSplit.h>
-#include <velox/connectors/hive/HiveDataSink.h>
+#include <velox/dwio/common/FileSink.h>
 #include <velox/dwio/parquet/RegisterParquetReader.h>
 #include <velox/dwio/parquet/RegisterParquetWriter.h>
 #include <velox/dwio/parquet/common/ParquetConfig.h>
@@ -31,9 +31,11 @@
 #include <velox/functions/sparksql/window/WindowFunctionsRegistration.h>
 #include "velox4j/config/Config.h"
 #include "velox4j/config/GlobalConfig.h"
+#include "velox4j/connector/Connectors.h"
 #include "velox4j/connector/ExternalStream.h"
 #include "velox4j/eval/Evaluation.h"
 #include "velox4j/query/DriverExecutor.h"
+#include "velox4j/query/IoExecutor.h"
 #include "velox4j/query/Query.h"
 
 namespace velox4j {
@@ -80,20 +82,9 @@ void initForSpark() {
   Query::registerSerDe();
   Type::registerSerDe();
   common::Filter::registerSerDe();
-  connector::hive::HiveTableHandle::registerSerDe();
-  connector::hive::LocationHandle::registerSerDe();
-  connector::hive::HiveColumnHandle::registerSerDe();
-  connector::hive::HiveConnectorSplit::registerSerDe();
   connector::hive::HiveConnector::registerSerDe();
-  connector::hive::HiveInsertTableHandle::registerSerDe();
-  connector::hive::LocationHandle::registerSerDe();
-  connector::hive::HiveSortingColumn::registerSerDe();
-  connector::hive::HiveBucketProperty::registerSerDe();
-  connector::hive::HiveInsertFileNameGenerator::registerSerDe();
-  connector::registerConnector(std::make_shared<connector::hive::HiveConnector>(
-      "connector-hive",
-      std::make_shared<
-          config::ConfigBase>(std::unordered_map<std::string, std::string>{
+  initializeConnectors(std::make_shared<config::ConfigBase>(
+      std::unordered_map<std::string, std::string>{
           {connector::hive::HiveConfig::kFileColumnNamesReadAsLowerCase,
            "false"},
           {connector::hive::HiveConfig::kPartitionPathAsLowerCaseSession,
@@ -114,14 +105,9 @@ void initForSpark() {
           {connector::hive::HiveConfig::kPrefetchRowGroups, "1"},
           {connector::hive::HiveConfig::kLoadQuantum, "268435456"},
           {"hive." + std::string(connector::FileConfig::kFilePreloadThreshold),
-           "1048576"}}),
-      nullptr));
+           "1048576"}}));
   ExternalStreamConnectorSplit::registerSerDe();
   ExternalStreamTableHandle::registerSerDe();
-  connector::registerConnector(std::make_shared<ExternalStreamConnector>(
-      "connector-external-stream",
-      std::make_shared<facebook::velox::config::ConfigBase>(
-          std::unordered_map<std::string, std::string>())));
   core::PlanNode::registerSerDe();
   core::ITypedExpr::registerSerDe();
   exec::registerPartitionFunctionSerDe();
@@ -169,27 +155,11 @@ void initForFlink() {
   Query::registerSerDe();
   Type::registerSerDe();
   common::Filter::registerSerDe();
-  connector::hive::HiveTableHandle::registerSerDe();
-  connector::hive::LocationHandle::registerSerDe();
-  connector::hive::HiveColumnHandle::registerSerDe();
-  connector::hive::HiveConnectorSplit::registerSerDe();
   connector::hive::HiveConnector::registerSerDe();
-  connector::hive::HiveInsertTableHandle::registerSerDe();
-  connector::hive::LocationHandle::registerSerDe();
-  connector::hive::HiveSortingColumn::registerSerDe();
-  connector::hive::HiveBucketProperty::registerSerDe();
-  connector::hive::HiveInsertFileNameGenerator::registerSerDe();
-  connector::registerConnector(std::make_shared<connector::hive::HiveConnector>(
-      "connector-hive",
-      std::make_shared<facebook::velox::config::ConfigBase>(
-          std::unordered_map<std::string, std::string>()),
-      nullptr));
+  initializeConnectors(std::make_shared<facebook::velox::config::ConfigBase>(
+      std::unordered_map<std::string, std::string>()));
   ExternalStreamConnectorSplit::registerSerDe();
   ExternalStreamTableHandle::registerSerDe();
-  connector::registerConnector(std::make_shared<ExternalStreamConnector>(
-      "connector-external-stream",
-      std::make_shared<facebook::velox::config::ConfigBase>(
-          std::unordered_map<std::string, std::string>())));
   core::PlanNode::registerSerDe();
   core::ITypedExpr::registerSerDe();
   exec::registerPartitionFunctionSerDe();
@@ -218,6 +188,13 @@ void initialize(const std::shared_ptr<ConfigArray>& configArray) {
     initializeDriverExecutor(
         driverThreads == 0 ? std::thread::hardware_concurrency()
                            : driverThreads);
+    const int32_t ioThreads = values.get(global_config::IO_THREADS);
+    VELOX_USER_CHECK_GE(
+        ioThreads,
+        0,
+        "{} must not be negative",
+        global_config::IO_THREADS.key());
+    initializeIoExecutor(ioThreads);
   });
 }
 } // namespace velox4j

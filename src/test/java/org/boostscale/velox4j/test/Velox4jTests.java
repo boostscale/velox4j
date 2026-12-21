@@ -16,6 +16,7 @@ package org.boostscale.velox4j.test;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.boostscale.velox4j.Velox4j;
+import org.boostscale.velox4j.config.GlobalConfig;
 
 public class Velox4jTests {
   private static final AtomicBoolean initialized = new AtomicBoolean(false);
@@ -24,6 +25,8 @@ public class Velox4jTests {
     if (!initialized.compareAndSet(false, true)) {
       return;
     }
+    // So every test that reads files also preloads splits through the IO threads.
+    Velox4j.configure(GlobalConfig.IO_THREADS, Runtime.getRuntime().availableProcessors());
     Velox4j.initialize();
   }
 }
