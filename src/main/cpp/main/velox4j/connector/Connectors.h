@@ -22,10 +22,11 @@ namespace velox4j {
 void initializeConnectors(
     std::shared_ptr<const facebook::velox::config::ConfigBase> hiveConfig);
 
-// Returns Velox4J's connectors for one query, in a registry that does not fall
-// back to the global one: "connector-hive", which reads files on 'ioExecutor',
-// or in the drivers if 'ioExecutor' is nullptr, and
-// "connector-external-stream". Fails if initializeConnectors() was not called.
+// Returns Velox4J's connectors for one query: "connector-hive", which reads
+// files on 'ioExecutor', or in the drivers if 'ioExecutor' is nullptr, and
+// "connector-external-stream". The registry falls back to the global one for
+// other IDs, so connectors registered there stay usable. Fails if
+// initializeConnectors() was not called.
 std::shared_ptr<facebook::velox::connector::ConnectorRegistry::Registry>
 newConnectors(folly::Executor* ioExecutor);
 } // namespace velox4j

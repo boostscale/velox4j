@@ -37,7 +37,8 @@ std::shared_ptr<connector::ConnectorRegistry::Registry> newConnectors(
     folly::Executor* ioExecutor) {
   const auto& hiveConfig = hiveConnectorConfig();
   VELOX_CHECK_NOT_NULL(hiveConfig, "The connectors were not initialized yet");
-  auto connectors = connector::ConnectorRegistry::create(nullptr);
+  auto connectors = connector::ConnectorRegistry::create(
+      &connector::ConnectorRegistry::global());
   connectors->insert(
       "connector-hive",
       std::make_shared<connector::hive::HiveConnector>(
