@@ -97,7 +97,7 @@ public class PolymorphicDeserializer {
     }
   }
 
-  public static class Modifier extends BeanDeserializerModifier {
+  static class Modifier extends BeanDeserializerModifier {
     private final Set<Class<? extends NativeBean>> baseClasses = new HashSet<>();
 
     public Modifier() {}

@@ -59,7 +59,11 @@ public class QueryTask implements ExportIterator {
     JniApi.queryTaskNoMoreSplits(this, planNodeId);
   }
 
-  public QueryTaskStats collectStats() {
+  /**
+   * Returns the task's statistics as Velox's JSON, which holds the statistics of each plan node
+   * under {@code planStats}: {@code {"planStats": [{"planNodeId": ..., "outputRows": ...}, ...]}}.
+   */
+  public String collectStats() {
     return JniApi.queryTaskCollectStats(this);
   }
 }
