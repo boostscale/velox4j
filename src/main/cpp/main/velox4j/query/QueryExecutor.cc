@@ -54,10 +54,14 @@ QueryTask::QueryTask(
   VELOX_USER_CHECK_GE(
       maxDrivers, 1, "{} must be at least 1", query_config::MAX_DRIVERS.key());
 
+  if (parallel) {
+    executor_ = std::make_unique<DrainingExecutor>(driverExecutor());
+  }
+
   exec::CursorParameters params;
   params.planNode = query_->plan();
   params.queryCtx = core::QueryCtx::create(
-      parallel ? driverExecutor() : nullptr,
+      executor_.get(),
       core::QueryConfig{query_->queryConfig()->toMap()},
       query_->connectorConfig()->toMap(),
       cache::AsyncDataCache::getInstance(),

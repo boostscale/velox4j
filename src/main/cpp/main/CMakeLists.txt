@@ -16,6 +16,7 @@ set(VELOX4J_SOURCES
     velox4j/lifecycle/ObjectStore.cc
     velox4j/lifecycle/Session.cc
     velox4j/arrow/Arrow.cc
+    velox4j/query/DrainingExecutor.cc
     velox4j/query/DriverExecutor.cc
     velox4j/query/Query.cc
     velox4j/query/QueryExecutor.cc
