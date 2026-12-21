@@ -170,6 +170,20 @@ void initialize(const std::shared_ptr<ConfigArray>& configArray) {
   init([&]() -> void {
     const global_config::Knobs values =
         global_config::parse(configArray->toMap());
+    // Set before the preset's registrations, so their messages are filtered
+    // too.
+    switch (values.get(global_config::LOGGING_MIN_LEVEL)) {
+      case global_config::LogLevel::INFO:
+        FLAGS_minloglevel = google::GLOG_INFO;
+        break;
+      case global_config::LogLevel::WARNING:
+        FLAGS_minloglevel = google::GLOG_WARNING;
+        break;
+      case global_config::LogLevel::ERROR:
+        FLAGS_minloglevel = google::GLOG_ERROR;
+        break;
+    }
+    FLAGS_v = values.get(global_config::LOGGING_VERBOSE_LEVEL);
     switch (values.get(global_config::PRESET)) {
       case global_config::Preset::SPARK:
         initForSpark();
@@ -178,7 +192,6 @@ void initialize(const std::shared_ptr<ConfigArray>& configArray) {
         initForFlink();
         break;
     }
-    FLAGS_v = values.get(global_config::LOGGING_VERBOSE_LEVEL);
     const int32_t driverThreads = values.get(global_config::DRIVER_THREADS);
     VELOX_USER_CHECK_GE(
         driverThreads,
