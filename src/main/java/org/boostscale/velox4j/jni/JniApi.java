@@ -153,6 +153,13 @@ public final class JniApi {
     return QueryTaskStats.fromJson(statsJson);
   }
 
+  // Aggregate functions.
+  public static Type aggregateResolveIntermediateType(String name, List<Type> argTypes) {
+    final String typeJson =
+        JniWrapper.aggregateResolveIntermediateType(name, Serde.toJson(argTypes));
+    return Serde.fromJson(typeJson, Type.class);
+  }
+
   // Variant.
   public static Type variantInferType(Variant variant) {
     final String variantJson = Serde.toJson(variant);

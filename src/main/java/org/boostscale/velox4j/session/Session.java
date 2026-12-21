@@ -13,6 +13,7 @@
  */
 package org.boostscale.velox4j.session;
 
+import org.boostscale.velox4j.aggregate.AggregateFunctions;
 import org.boostscale.velox4j.arrow.Arrow;
 import org.boostscale.velox4j.connector.ExternalStreams;
 import org.boostscale.velox4j.data.BaseVectors;
@@ -72,4 +73,7 @@ public interface Session extends CppObject {
 
   /** APIs in relation to {@link org.boostscale.velox4j.partition.PartitionFunction}. */
   PartitionFunctions partitionFunctionOps();
+
+  /** APIs in relation to Velox's registered aggregate functions. */
+  AggregateFunctions aggregateFunctionOps();
 }

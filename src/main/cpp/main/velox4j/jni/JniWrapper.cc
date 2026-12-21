@@ -17,6 +17,7 @@
 #include <velox/common/memory/Memory.h>
 #include <velox/connectors/hive/PartitionIdGenerator.h>
 #include <velox/core/PlanNode.h>
+#include <velox/exec/AggregateFunctionRegistry.h>
 #include <velox/exec/OperatorUtils.h>
 #include <velox/exec/TableWriter.h>
 #include <velox/vector/VariantToVector.h>
@@ -234,6 +235,25 @@ jstring queryTaskCollectStats(JNIEnv* env, jclass clazz, jlong stId) {
   const auto statsJson = folly::toPrettyJson(statsDynamic);
   return env->NewStringUTF(statsJson.data());
   JNI_METHOD_END(nullptr)
+}
+
+jstring aggregateResolveIntermediateType(
+    JNIEnv* env,
+    jclass clazz,
+    jstring name,
+    jstring argTypesJson) {
+  JNI_METHOD_START
+  spotify::jni::JavaString jName{env, name};
+  spotify::jni::JavaString jArgTypesJson{env, argTypesJson};
+  std::vector<TypePtr> argTypes;
+  for (const auto& typeDynamic : folly::parseJson(jArgTypesJson.get())) {
+    argTypes.push_back(ISerializable::deserialize<Type>(typeDynamic));
+  }
+  const auto intermediateType =
+      exec::resolveIntermediateType(jName.get(), argTypes);
+  const auto typeJson = folly::toPrettyJson(intermediateType->serialize());
+  return env->NewStringUTF(typeJson.data());
+  JNI_METHOD_END(nullptr);
 }
 
 jstring variantInferType(JNIEnv* env, jclass clazz, jstring json) {
@@ -958,6 +978,13 @@ void JniWrapper::initialize(JNIEnv* env) {
       (void*)queryTaskCollectStats,
       kTypeString,
       kTypeLong,
+      nullptr);
+  addNativeMethod(
+      "aggregateResolveIntermediateType",
+      (void*)aggregateResolveIntermediateType,
+      kTypeString,
+      kTypeString,
+      kTypeString,
       nullptr);
   addNativeMethod(
       "variantInferType",

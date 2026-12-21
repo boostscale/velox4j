@@ -76,6 +76,9 @@ final class JniWrapper {
 
   static native String queryTaskCollectStats(long id);
 
+  // For aggregate functions.
+  static native String aggregateResolveIntermediateType(String name, String argTypesJson);
+
   // For Variant.
   static native String variantInferType(String json);
 
