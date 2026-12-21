@@ -27,6 +27,12 @@ target_link_libraries(
   velox4j_query_test velox4j_test)
 add_test(velox4j_query_test velox4j_query_test)
 
+add_executable(velox4j_draining_executor_test
+               ${TEST_OBJECT_FILES} velox4j/query/DrainingExecutorTest.cc)
+target_link_libraries(
+  velox4j_draining_executor_test velox4j_test)
+add_test(velox4j_draining_executor_test velox4j_draining_executor_test)
+
 add_executable(velox4j_blocking_queue_test
                ${TEST_OBJECT_FILES} velox4j/iterator/BlockingQueueTest.cc)
 target_link_libraries(

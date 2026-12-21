@@ -20,6 +20,7 @@
 
 #include "velox4j/iterator/ExportIterator.h"
 #include "velox4j/memory/MemoryManager.h"
+#include "velox4j/query/DrainingExecutor.h"
 #include "velox4j/query/Query.h"
 
 namespace velox4j {
@@ -72,6 +73,9 @@ class QueryTask : public ExportIterator {
 
   MemoryManager* const memoryManager_;
   const std::shared_ptr<const Query> query_;
+  // Runs the task's work in PARALLEL mode, and is null in SERIAL mode. Declared
+  // before cursor_, so it waits for the task's work after the cursor is gone.
+  std::unique_ptr<DrainingExecutor> executor_;
   std::unique_ptr<facebook::velox::exec::TaskCursor> cursor_;
   std::vector<std::shared_ptr<facebook::velox::exec::Driver>> drivers_{};
   // Valid after the cursor reports that the task is blocked: fulfilled when it
