@@ -75,7 +75,7 @@ public final class Serde {
     }
   }
 
-  public static JsonNode parseTree(String json) {
+  static JsonNode parseTree(String json) {
     try {
       return JSON.reader().readTree(json);
     } catch (IOException e) {

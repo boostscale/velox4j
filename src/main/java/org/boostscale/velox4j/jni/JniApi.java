@@ -39,7 +39,6 @@ import org.boostscale.velox4j.plan.PlanNode;
 import org.boostscale.velox4j.query.Query;
 import org.boostscale.velox4j.query.QueryExecutor;
 import org.boostscale.velox4j.query.QueryTask;
-import org.boostscale.velox4j.query.QueryTaskStats;
 import org.boostscale.velox4j.serde.Serde;
 import org.boostscale.velox4j.serializable.ISerializable;
 import org.boostscale.velox4j.serializable.ISerializableCo;
@@ -148,9 +147,8 @@ public final class JniApi {
     JniWrapper.queryTaskNoMoreSplits(queryTask.id(), planNodeId);
   }
 
-  public static QueryTaskStats queryTaskCollectStats(QueryTask queryTask) {
-    final String statsJson = JniWrapper.queryTaskCollectStats(queryTask.id());
-    return QueryTaskStats.fromJson(statsJson);
+  public static String queryTaskCollectStats(QueryTask queryTask) {
+    return JniWrapper.queryTaskCollectStats(queryTask.id());
   }
 
   // Aggregate functions.

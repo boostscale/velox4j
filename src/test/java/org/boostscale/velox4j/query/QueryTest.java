@@ -22,7 +22,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import org.junit.*;
@@ -241,15 +243,15 @@ public abstract class QueryTest {
     queryTask.addSplit(scanNode.getId(), split);
     queryTask.noMoreSplits(scanNode.getId());
     ExportIteratorTests.collect(queryTask);
-    final QueryTaskStats queryTaskStats = queryTask.collectStats();
+    final String stats = queryTask.collectStats();
 
-    final JsonNode scanStats = queryTaskStats.planStats("id-1");
+    final JsonNode scanStats = planStats(stats, "id-1");
     Assert.assertEquals("TableScan", scanStats.get("operatorType").asText());
     Assert.assertEquals(numDrivers(), scanStats.get("numDrivers").asInt());
     Assert.assertEquals(1, scanStats.get("numSplits").asInt());
     Assert.assertEquals(25, scanStats.get("inputRows").asInt());
 
-    final JsonNode aggStats = queryTaskStats.planStats("id-2");
+    final JsonNode aggStats = planStats(stats, "id-2");
     Assert.assertEquals("Aggregation", aggStats.get("operatorType").asText());
     Assert.assertEquals(25, aggStats.get("inputRows").asInt());
     Assert.assertEquals(5, aggStats.get("outputRows").asInt());
@@ -968,6 +970,20 @@ public abstract class QueryTest {
         ImmutableList.of(source),
         null,
         ImmutableList.of());
+  }
+
+  // Returns the statistics of plan node planNodeId in the task statistics JSON.
+  private static JsonNode planStats(String stats, String planNodeId) {
+    try {
+      for (JsonNode node : new ObjectMapper().readTree(stats).get("planStats")) {
+        if (node.get("planNodeId").asText().equals(planNodeId)) {
+          return node;
+        }
+      }
+    } catch (JsonProcessingException e) {
+      throw new RuntimeException(e);
+    }
+    throw new AssertionError("No statistics for plan node " + planNodeId);
   }
 
   protected static String tsvHeader(String tsv) {
