@@ -23,6 +23,14 @@ default = 0
 doc = "The verbose logging level of Velox (glog's FLAGS_v)."
 
 [[knob]]
+key = "velox4j.global.logging.minLevel"
+type = "enum"
+enum = "LogLevel"
+values = ["INFO", "WARNING", "ERROR"]
+default = "INFO"
+doc = "The lowest severity of the messages that Velox logs (glog's FLAGS_minloglevel)."
+
+[[knob]]
 key = "velox4j.global.driverThreads"
 type = "int32"
 default = 0
