@@ -13,6 +13,7 @@
  */
 package org.boostscale.velox4j.jni;
 
+import org.boostscale.velox4j.aggregate.AggregateFunctions;
 import org.boostscale.velox4j.arrow.Arrow;
 import org.boostscale.velox4j.connector.ExternalStreams;
 import org.boostscale.velox4j.data.BaseVectors;
@@ -96,5 +97,10 @@ public class LocalSession implements Session {
   @Override
   public PartitionFunctions partitionFunctionOps() {
     return new PartitionFunctions(jniApi());
+  }
+
+  @Override
+  public AggregateFunctions aggregateFunctionOps() {
+    return new AggregateFunctions();
   }
 }

@@ -15,6 +15,7 @@ package org.boostscale.velox4j.jni;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import com.google.common.annotations.VisibleForTesting;
@@ -151,6 +152,13 @@ public final class JniApi {
   public static QueryTaskStats queryTaskCollectStats(QueryTask queryTask) {
     final String statsJson = JniWrapper.queryTaskCollectStats(queryTask.id());
     return QueryTaskStats.fromJson(statsJson);
+  }
+
+  // Aggregate functions.
+  public static Optional<Type> aggregateResolveIntermediateType(String name, List<Type> argTypes) {
+    final String typeJson =
+        JniWrapper.aggregateResolveIntermediateType(name, Serde.toJson(argTypes));
+    return Optional.ofNullable(typeJson).map(json -> Serde.fromJson(json, Type.class));
   }
 
   // Variant.

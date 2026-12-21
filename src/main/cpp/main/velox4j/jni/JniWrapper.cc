@@ -17,6 +17,7 @@
 #include <velox/common/memory/Memory.h>
 #include <velox/connectors/hive/PartitionIdGenerator.h>
 #include <velox/core/PlanNode.h>
+#include <velox/exec/AggregateFunctionRegistry.h>
 #include <velox/exec/OperatorUtils.h>
 #include <velox/exec/TableWriter.h>
 #include <velox/vector/VariantToVector.h>
@@ -234,6 +235,36 @@ jstring queryTaskCollectStats(JNIEnv* env, jclass clazz, jlong stId) {
   const auto statsJson = folly::toPrettyJson(statsDynamic);
   return env->NewStringUTF(statsJson.data());
   JNI_METHOD_END(nullptr)
+}
+
+// Returns the intermediate type of the aggregate function as JSON, or null if
+// the function isn't registered or has no signature for the argument types.
+jstring aggregateResolveIntermediateType(
+    JNIEnv* env,
+    jclass clazz,
+    jstring name,
+    jstring argTypesJson) {
+  JNI_METHOD_START
+  spotify::jni::JavaString jName{env, name};
+  spotify::jni::JavaString jArgTypesJson{env, argTypesJson};
+  std::vector<TypePtr> argTypes;
+  for (const auto& typeDynamic : folly::parseJson(jArgTypesJson.get())) {
+    argTypes.push_back(ISerializable::deserialize<Type>(typeDynamic));
+  }
+  TypePtr intermediateType;
+  try {
+    intermediateType = exec::resolveIntermediateType(jName.get(), argTypes);
+  } catch (const VeloxUserError&) {
+    // Velox reports a function that isn't registered, or that has no
+    // signature for the argument types, as a user error.
+    return nullptr;
+  }
+  if (intermediateType == nullptr) {
+    return nullptr;
+  }
+  const auto typeJson = folly::toPrettyJson(intermediateType->serialize());
+  return env->NewStringUTF(typeJson.data());
+  JNI_METHOD_END(nullptr);
 }
 
 jstring variantInferType(JNIEnv* env, jclass clazz, jstring json) {
@@ -958,6 +989,13 @@ void JniWrapper::initialize(JNIEnv* env) {
       (void*)queryTaskCollectStats,
       kTypeString,
       kTypeLong,
+      nullptr);
+  addNativeMethod(
+      "aggregateResolveIntermediateType",
+      (void*)aggregateResolveIntermediateType,
+      kTypeString,
+      kTypeString,
+      kTypeString,
       nullptr);
   addNativeMethod(
       "variantInferType",
