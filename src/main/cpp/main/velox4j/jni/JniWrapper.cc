@@ -237,8 +237,6 @@ jstring queryTaskCollectStats(JNIEnv* env, jclass clazz, jlong stId) {
   JNI_METHOD_END(nullptr)
 }
 
-// Returns the intermediate type of the aggregate function as JSON, or null if
-// the function isn't registered or has no signature for the argument types.
 jstring aggregateResolveIntermediateType(
     JNIEnv* env,
     jclass clazz,
@@ -251,17 +249,8 @@ jstring aggregateResolveIntermediateType(
   for (const auto& typeDynamic : folly::parseJson(jArgTypesJson.get())) {
     argTypes.push_back(ISerializable::deserialize<Type>(typeDynamic));
   }
-  TypePtr intermediateType;
-  try {
-    intermediateType = exec::resolveIntermediateType(jName.get(), argTypes);
-  } catch (const VeloxUserError&) {
-    // Velox reports a function that isn't registered, or that has no
-    // signature for the argument types, as a user error.
-    return nullptr;
-  }
-  if (intermediateType == nullptr) {
-    return nullptr;
-  }
+  const auto intermediateType =
+      exec::resolveIntermediateType(jName.get(), argTypes);
   const auto typeJson = folly::toPrettyJson(intermediateType->serialize());
   return env->NewStringUTF(typeJson.data());
   JNI_METHOD_END(nullptr);

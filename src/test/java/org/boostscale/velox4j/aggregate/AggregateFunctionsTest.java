@@ -22,6 +22,7 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 
 import org.boostscale.velox4j.Velox4j;
+import org.boostscale.velox4j.exception.VeloxException;
 import org.boostscale.velox4j.memory.AllocationListener;
 import org.boostscale.velox4j.memory.MemoryManager;
 import org.boostscale.velox4j.session.Session;
@@ -58,8 +59,7 @@ public class AggregateFunctionsTest {
             Arrays.asList("", ""), Arrays.asList(new DecimalType(25, 2), new BooleanType())),
         session
             .aggregateFunctionOps()
-            .resolveIntermediateType("sum", Collections.singletonList(new DecimalType(15, 2)))
-            .get());
+            .resolveIntermediateType("sum", Collections.singletonList(new DecimalType(15, 2))));
   }
 
   @Test
@@ -68,22 +68,27 @@ public class AggregateFunctionsTest {
         new BigIntType(),
         session
             .aggregateFunctionOps()
-            .resolveIntermediateType("sum", Collections.singletonList(new BigIntType()))
-            .get());
+            .resolveIntermediateType("sum", Collections.singletonList(new BigIntType())));
   }
 
   @Test
-  public void testResolveIntermediateTypeWithoutMatch() {
-    Assert.assertFalse(
-        session
-            .aggregateFunctionOps()
-            .resolveIntermediateType(
-                "no_such_function", Collections.singletonList(new BigIntType()))
-            .isPresent());
-    Assert.assertFalse(
-        session
-            .aggregateFunctionOps()
-            .resolveIntermediateType("sum", Collections.singletonList(new VarCharType()))
-            .isPresent());
+  public void testResolveIntermediateTypeOfUnregisteredFunction() {
+    Assert.assertThrows(
+        VeloxException.class,
+        () ->
+            session
+                .aggregateFunctionOps()
+                .resolveIntermediateType(
+                    "no_such_function", Collections.singletonList(new BigIntType())));
+  }
+
+  @Test
+  public void testResolveIntermediateTypeWithoutMatchingSignature() {
+    Assert.assertThrows(
+        VeloxException.class,
+        () ->
+            session
+                .aggregateFunctionOps()
+                .resolveIntermediateType("sum", Collections.singletonList(new VarCharType())));
   }
 }

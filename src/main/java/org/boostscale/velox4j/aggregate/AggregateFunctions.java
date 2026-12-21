@@ -14,7 +14,6 @@
 package org.boostscale.velox4j.aggregate;
 
 import java.util.List;
-import java.util.Optional;
 
 import org.boostscale.velox4j.jni.JniApi;
 import org.boostscale.velox4j.type.Type;
@@ -25,10 +24,12 @@ public class AggregateFunctions {
   /**
    * Returns the type of the intermediate result that aggregate function {@code name} computes from
    * arguments of {@code argTypes}, which is the output type of the function's partial aggregation
-   * step. Returns an empty {@link Optional} if {@code name} isn't registered or has no signature
-   * that accepts {@code argTypes}.
+   * step.
+   *
+   * @throws org.boostscale.velox4j.exception.VeloxException if {@code name} isn't registered or has
+   *     no signature that accepts {@code argTypes}
    */
-  public Optional<Type> resolveIntermediateType(String name, List<Type> argTypes) {
+  public Type resolveIntermediateType(String name, List<Type> argTypes) {
     return JniApi.aggregateResolveIntermediateType(name, argTypes);
   }
 }
