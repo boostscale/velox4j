@@ -96,14 +96,30 @@ public class Velox4j {
   /**
    * Creates a memory manager instance with a given {@link AllocationListener}. The listener will
    * listen on all the native memory allocations.
+   *
+   * @throws VeloxException if Velox4J is not initialized
    */
   public static MemoryManager newMemoryManager(AllocationListener listener) {
+    checkInitialized();
     return JniApi.createMemoryManager(listener);
   }
 
-  /** Creates a new Velox4J session. */
+  /**
+   * Creates a new Velox4J session.
+   *
+   * @throws VeloxException if Velox4J is not initialized
+   */
   public static Session newSession(MemoryManager memoryManager) {
+    checkInitialized();
     return JniApi.createSession(memoryManager);
+  }
+
+  // Throws a clear error, because without it the call fails on a native method whose library is
+  // not loaded yet.
+  private static void checkInitialized() {
+    if (!initialized.get()) {
+      throw new VeloxException("Velox4J is not initialized: call Velox4j.initialize() first");
+    }
   }
 
   private static void initialize0() {
