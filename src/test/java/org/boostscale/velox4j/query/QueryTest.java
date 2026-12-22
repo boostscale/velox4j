@@ -816,6 +816,35 @@ public abstract class QueryTest {
   }
 
   @Test
+  public void testTopN() {
+    final File file = NATION_FILE.file();
+    final RowType outputType = NATION_FILE.schema();
+    final TableScanNode scanNode = newSampleTableScanNode("id-1", outputType);
+    final List<FieldAccessTypedExpr> sortingKeys =
+        ImmutableList.of(
+            FieldAccessTypedExpr.create(new BigIntType(), "n_regionkey"),
+            FieldAccessTypedExpr.create(new BigIntType(), "n_nationkey"));
+    final List<SortOrder> sortingOrders =
+        ImmutableList.of(new SortOrder(true, false), new SortOrder(false, false));
+    final TopNNode topNNode =
+        new TopNNode("id-2", ImmutableList.of(scanNode), sortingKeys, sortingOrders, 5, true);
+    final LocalMergeNode localMergeNode =
+        new LocalMergeNode("id-3", ImmutableList.of(topNNode), sortingKeys, sortingOrders);
+    final LimitNode limitNode =
+        new LimitNode("id-4", ImmutableList.of(localMergeNode), 0, 5, false);
+    final Query query = new Query(limitNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
+    // Two splits, so that in parallel mode two drivers each keep the first 5 rows of a copy.
+    task.addSplit(scanNode.getId(), newSampleSplit(file));
+    task.addSplit(scanNode.getId(), newSampleSplit(file));
+    task.noMoreSplits(scanNode.getId());
+    ExportIteratorTests.assertIterator(task)
+        .assertRowVectorsToString(
+            ResourceTests.readResourceAsString("query-output/tpch-topn-1.tsv"))
+        .run();
+  }
+
+  @Test
   public void testLimit() {
     final File file = NATION_FILE.file();
     final RowType outputType = NATION_FILE.schema();
