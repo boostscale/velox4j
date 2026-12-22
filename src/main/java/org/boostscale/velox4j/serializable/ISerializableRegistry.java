@@ -33,6 +33,7 @@ import org.boostscale.velox4j.plan.AggregationNode;
 import org.boostscale.velox4j.plan.FilterNode;
 import org.boostscale.velox4j.plan.HashJoinNode;
 import org.boostscale.velox4j.plan.LimitNode;
+import org.boostscale.velox4j.plan.LocalMergeNode;
 import org.boostscale.velox4j.plan.LocalPartitionNode;
 import org.boostscale.velox4j.plan.OrderByNode;
 import org.boostscale.velox4j.plan.ProjectNode;
@@ -156,6 +157,7 @@ public final class ISerializableRegistry {
     NAME_REGISTRY.registerClass("TableWriteNode", TableWriteNode.class);
     NAME_REGISTRY.registerClass("WindowNode", WindowNode.class);
     NAME_REGISTRY.registerClass("LocalPartitionNode", LocalPartitionNode.class);
+    NAME_REGISTRY.registerClass("LocalMergeNode", LocalMergeNode.class);
   }
 
   private static void registerPartitionFunctionSpecs() {

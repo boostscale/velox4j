@@ -789,6 +789,33 @@ public abstract class QueryTest {
   }
 
   @Test
+  public void testLocalMerge() {
+    final File file = NATION_FILE.file();
+    final RowType outputType = NATION_FILE.schema();
+    final TableScanNode scanNode = newSampleTableScanNode("id-1", outputType);
+    final List<FieldAccessTypedExpr> sortingKeys =
+        ImmutableList.of(
+            FieldAccessTypedExpr.create(new BigIntType(), "n_regionkey"),
+            FieldAccessTypedExpr.create(new BigIntType(), "n_nationkey"));
+    final List<SortOrder> sortingOrders =
+        ImmutableList.of(new SortOrder(true, false), new SortOrder(false, false));
+    final OrderByNode orderByNode =
+        new OrderByNode("id-2", ImmutableList.of(scanNode), sortingKeys, sortingOrders, true);
+    final LocalMergeNode localMergeNode =
+        new LocalMergeNode("id-3", ImmutableList.of(orderByNode), sortingKeys, sortingOrders);
+    final Query query = new Query(localMergeNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
+    // Two splits, so that in parallel mode two drivers each sort a copy of the table.
+    task.addSplit(scanNode.getId(), newSampleSplit(file));
+    task.addSplit(scanNode.getId(), newSampleSplit(file));
+    task.noMoreSplits(scanNode.getId());
+    ExportIteratorTests.assertIterator(task)
+        .assertRowVectorsToString(
+            ResourceTests.readResourceAsString("query-output/tpch-local-merge-1.tsv"))
+        .run();
+  }
+
+  @Test
   public void testLimit() {
     final File file = NATION_FILE.file();
     final RowType outputType = NATION_FILE.schema();

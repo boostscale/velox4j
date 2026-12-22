@@ -33,6 +33,7 @@ import org.boostscale.velox4j.plan.AggregationNode;
 import org.boostscale.velox4j.plan.FilterNode;
 import org.boostscale.velox4j.plan.HashJoinNode;
 import org.boostscale.velox4j.plan.LimitNode;
+import org.boostscale.velox4j.plan.LocalMergeNode;
 import org.boostscale.velox4j.plan.LocalPartitionNode;
 import org.boostscale.velox4j.plan.OrderByNode;
 import org.boostscale.velox4j.plan.PlanNode;
@@ -229,6 +230,19 @@ public class PlanNodeSerdeTest {
             ImmutableList.of(new SortOrder(true, false)),
             false);
     SerdeTests.testISerializableRoundTrip(orderByNode);
+  }
+
+  @Test
+  public void testLocalMergeNode() {
+    final PlanNode scan =
+        SerdeTests.newSampleTableScanNode("id-1", SerdeTests.newSampleOutputType());
+    final LocalMergeNode localMergeNode =
+        new LocalMergeNode(
+            "id-2",
+            ImmutableList.of(scan),
+            ImmutableList.of(FieldAccessTypedExpr.create(new IntegerType(), "foo1")),
+            ImmutableList.of(new SortOrder(true, false)));
+    SerdeTests.testISerializableRoundTrip(localMergeNode);
   }
 
   @Test
