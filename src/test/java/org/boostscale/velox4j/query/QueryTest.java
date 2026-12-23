@@ -939,6 +939,47 @@ public abstract class QueryTest {
   }
 
   @Test
+  public void testUnnest() {
+    final File file = NATION_FILE.file();
+    final RowType outputType = NATION_FILE.schema();
+    final TableScanNode scanNode = newSampleTableScanNode("id-1", outputType);
+    // Each nation with the array [n_regionkey, n_regionkey].
+    final FieldAccessTypedExpr regionKey =
+        FieldAccessTypedExpr.create(new BigIntType(), "n_regionkey");
+    final ProjectNode projectNode =
+        new ProjectNode(
+            "id-2",
+            ImmutableList.of(scanNode),
+            ImmutableList.of("n_nationkey", "regions"),
+            ImmutableList.of(
+                FieldAccessTypedExpr.create(new BigIntType(), "n_nationkey"),
+                new CallTypedExpr(
+                    ArrayType.create(new BigIntType()),
+                    ImmutableList.of(regionKey, regionKey),
+                    "array")));
+    final UnnestNode unnestNode =
+        new UnnestNode(
+            "id-3",
+            ImmutableList.of(FieldAccessTypedExpr.create(new BigIntType(), "n_nationkey")),
+            ImmutableList.of(
+                FieldAccessTypedExpr.create(ArrayType.create(new BigIntType()), "regions")),
+            ImmutableList.of("region"),
+            null,
+            null,
+            ImmutableList.of(projectNode));
+    final QueryTask task =
+        session.queryOps().execute(new Query(unnestNode, queryConfig(), ConnectorConfig.empty()));
+    task.addSplit(scanNode.getId(), newSampleSplit(file));
+    task.noMoreSplits(scanNode.getId());
+    // Each nation twice, with its region key.
+    ExportIteratorTests.assertIterator(task)
+        .assertNumRowVectors(1)
+        .assertRowVectorToString(
+            0, ResourceTests.readResourceAsString("query-output/tpch-unnest-1.tsv"))
+        .run();
+  }
+
+  @Test
   public void testLocalPartitionGather() {
     final File file = NATION_FILE.file();
     final RowType outputType = NATION_FILE.schema();
