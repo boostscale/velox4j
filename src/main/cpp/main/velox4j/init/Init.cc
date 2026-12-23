@@ -35,9 +35,7 @@
 #include "velox4j/connector/Connectors.h"
 #include "velox4j/connector/ExternalStream.h"
 #include "velox4j/eval/Evaluation.h"
-#include "velox4j/query/DriverExecutor.h"
-#include "velox4j/query/IoExecutor.h"
-#include "velox4j/query/SpillExecutor.h"
+#include "velox4j/init/Globals.h"
 #include "velox4j/query/Query.h"
 
 namespace velox4j {
@@ -174,8 +172,7 @@ void initForFlink() {
 
 void initialize(const std::shared_ptr<ConfigArray>& configArray) {
   init([&]() -> void {
-    setGlobalConfig(global_config::parse(configArray->toMap()));
-    const global_config::Knobs& values = globalConfig();
+    global_config::Knobs values = global_config::parse(configArray->toMap());
     // Set before the preset's registrations, so their messages are filtered
     // too.
     switch (values.get(global_config::LOGGING_MIN_LEVEL)) {
@@ -198,39 +195,7 @@ void initialize(const std::shared_ptr<ConfigArray>& configArray) {
         initForFlink();
         break;
     }
-    const int32_t driverThreads = values.get(global_config::DRIVER_THREADS);
-    VELOX_USER_CHECK_GE(
-        driverThreads,
-        0,
-        "{} must not be negative",
-        global_config::DRIVER_THREADS.key());
-    initializeDriverExecutor(
-        driverThreads == 0 ? std::thread::hardware_concurrency()
-                           : driverThreads);
-    const int32_t ioThreads = values.get(global_config::IO_THREADS);
-    VELOX_USER_CHECK_GE(
-        ioThreads,
-        0,
-        "{} must not be negative",
-        global_config::IO_THREADS.key());
-    initializeIoExecutor(ioThreads);
-    const int32_t spillThreads = values.get(global_config::SPILL_THREADS);
-    VELOX_USER_CHECK_GE(
-        spillThreads,
-        0,
-        "{} must not be negative",
-        global_config::SPILL_THREADS.key());
-    initializeSpillExecutor(spillThreads);
-    VELOX_USER_CHECK_GE(
-        values.get(global_config::MEMORY_TRANSFER_CAPACITY),
-        1,
-        "{} must be at least 1",
-        global_config::MEMORY_TRANSFER_CAPACITY.key());
-    VELOX_USER_CHECK_GE(
-        values.get(global_config::MEMORY_MAX_WAIT_MS),
-        1,
-        "{} must be at least 1",
-        global_config::MEMORY_MAX_WAIT_MS.key());
+    initializeGlobals(std::move(values));
   });
 }
 } // namespace velox4j

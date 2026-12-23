@@ -15,7 +15,7 @@
 #include "velox4j/memory/MemoryManager.h"
 #include <chrono>
 #include <thread>
-#include "velox4j/config/Config.h"
+#include "velox4j/init/Globals.h"
 
 namespace velox4j {
 using namespace facebook;
@@ -32,9 +32,9 @@ class ListenableArbitrator : public velox::memory::MemoryArbitrator {
       : MemoryArbitrator(config),
         listener_(listener),
         memoryPoolTransferCapacity_(
-            globalConfig().get(global_config::MEMORY_TRANSFER_CAPACITY)),
+            globals().config.get(global_config::MEMORY_TRANSFER_CAPACITY)),
         memoryMaxWaitMs_(
-            globalConfig().get(global_config::MEMORY_MAX_WAIT_MS)) {}
+            globals().config.get(global_config::MEMORY_MAX_WAIT_MS)) {}
   std::string kind() const override {
     return kind_;
   }

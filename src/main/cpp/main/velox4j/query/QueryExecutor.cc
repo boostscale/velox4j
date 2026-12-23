@@ -20,9 +20,7 @@
 #include <velox/exec/Task.h>
 #include "velox4j/config/QueryConfig.h"
 #include "velox4j/connector/Connectors.h"
-#include "velox4j/query/DriverExecutor.h"
-#include "velox4j/query/IoExecutor.h"
-#include "velox4j/query/SpillExecutor.h"
+#include "velox4j/init/Globals.h"
 #include "velox4j/query/Query.h"
 
 #include <utility>
@@ -58,10 +56,10 @@ QueryTask::QueryTask(
       maxDrivers, 1, "{} must be at least 1", query_config::MAX_DRIVERS.key());
 
   if (parallel) {
-    executor_ = std::make_unique<DrainingExecutor>(driverExecutor());
+    executor_ = std::make_unique<DrainingExecutor>(globals().driverExecutor);
   }
 
-  if (auto* spill = spillExecutor()) {
+  if (auto* spill = globals().spillExecutor) {
     spillExecutor_ = std::make_unique<DrainingExecutor>(spill);
   }
 
@@ -79,7 +77,7 @@ QueryTask::QueryTask(
           ->shared_from_this(),
       spillExecutor_.get(),
       fmt::format("Query Context - EID {}", std::to_string(eid)));
-  if (auto* io = ioExecutor()) {
+  if (auto* io = globals().ioExecutor) {
     ioExecutor_ = std::make_unique<DrainingExecutor>(io);
   }
   params.queryCtx->setRegistry(

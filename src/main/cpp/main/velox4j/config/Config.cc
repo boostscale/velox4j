@@ -13,24 +13,9 @@
  */
 
 #include "velox4j/config/Config.h"
-#include <optional>
 
 namespace velox4j {
 using namespace facebook::velox;
-
-namespace {
-std::optional<global_config::Knobs> globalKnobs;
-} // namespace
-
-void setGlobalConfig(global_config::Knobs knobs) {
-  VELOX_CHECK(!globalKnobs.has_value(), "Velox4J is already initialized");
-  globalKnobs = std::move(knobs);
-}
-
-const global_config::Knobs& globalConfig() {
-  VELOX_CHECK(globalKnobs.has_value(), "Velox4J is not initialized");
-  return *globalKnobs;
-}
 
 std::unordered_map<std::string, std::string> ConfigArray::toMap() const {
   std::unordered_map<std::string, std::string> map(values_.size());
