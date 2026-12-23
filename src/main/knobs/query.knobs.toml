@@ -21,3 +21,9 @@ key = "velox4j.query.maxDrivers"
 type = "int32"
 default = 1
 doc = "In PARALLEL execution mode, the number of drivers each pipeline of the query runs. At least 1."
+
+[[knob]]
+key = "velox4j.query.spillDirectory"
+type = "string"
+default = ""
+doc = "The directory the query spills into when memory is short, in a subdirectory for each task that Velox deletes when the task ends. Empty: the query doesn't spill. Velox's own spill entries of the query config, such as spill_enabled and order_by_spill_enabled, select what spills."

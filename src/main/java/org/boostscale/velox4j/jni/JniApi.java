@@ -71,6 +71,10 @@ public final class JniApi {
     return new MemoryManager(JniWrapper.createMemoryManager(listener));
   }
 
+  public static long memoryManagerShrink(MemoryManager memoryManager, long targetBytes) {
+    return JniWrapper.memoryManagerShrink(memoryManager.id(), targetBytes);
+  }
+
   // Lifecycle.
   public static LocalSession createSession(MemoryManager memoryManager) {
     return new LocalSession(JniWrapper.createSession(memoryManager.id()));

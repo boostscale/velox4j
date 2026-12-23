@@ -14,9 +14,11 @@
 package org.boostscale.velox4j.query;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +30,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
 import org.junit.*;
+import org.junit.rules.TemporaryFolder;
 
 import org.boostscale.velox4j.Velox4j;
 import org.boostscale.velox4j.aggregate.Aggregate;
@@ -35,6 +38,7 @@ import org.boostscale.velox4j.aggregate.AggregateStep;
 import org.boostscale.velox4j.collection.Streams;
 import org.boostscale.velox4j.config.Config;
 import org.boostscale.velox4j.config.ConnectorConfig;
+import org.boostscale.velox4j.config.QueryConfig;
 import org.boostscale.velox4j.connector.*;
 import org.boostscale.velox4j.data.BaseVectorTests;
 import org.boostscale.velox4j.data.RowVector;
@@ -75,6 +79,8 @@ public abstract class QueryTest {
   protected static TestDataFile REGION_FILE;
   protected static BytesAllocationListener allocationListener;
   protected static MemoryManager memoryManager;
+
+  @Rule public final TemporaryFolder spillFolder = new TemporaryFolder();
   protected static Session session;
 
   /** Returns the velox4j.query.* config entries of the execution mode under test. */
@@ -813,6 +819,76 @@ public abstract class QueryTest {
         .assertRowVectorsToString(
             ResourceTests.readResourceAsString("query-output/tpch-local-merge-1.tsv"))
         .run();
+  }
+
+  @Test
+  public void testShrinkSpills() throws IOException {
+    // Feeds two copies of the nation table to an order-by, and frees all memory once the
+    // order-by has the first copy, from the driver that reads the second one.
+    final File file = NATION_FILE.file();
+    final TableScanNode sourceScanNode = newSampleTableScanNode("id-1", NATION_FILE.schema());
+    final QueryTask sourceTask =
+        session
+            .queryOps()
+            .execute(new Query(sourceScanNode, queryConfig(), ConnectorConfig.empty()));
+    sourceTask.addSplit(sourceScanNode.getId(), newSampleSplit(file));
+    sourceTask.addSplit(sourceScanNode.getId(), newSampleSplit(file));
+    sourceTask.noMoreSplits(sourceScanNode.getId());
+    final Iterator<RowVector> source = ExportIterators.asJavaIterator(sourceTask);
+    final long[] shrunkBytes = {-1};
+    final ImportIterator down =
+        ImportIterators.fromJavaIterator(
+            new Iterator<RowVector>() {
+              private int numReturned = 0;
+
+              @Override
+              public boolean hasNext() {
+                if (numReturned == 1 && shrunkBytes[0] < 0) {
+                  shrunkBytes[0] = memoryManager.shrink(0);
+                }
+                return source.hasNext();
+              }
+
+              @Override
+              public RowVector next() {
+                numReturned++;
+                return source.next();
+              }
+            });
+    final ExternalStream es = session.externalStreamOps().bind(down);
+    final TableScanNode scanNode =
+        new TableScanNode(
+            "id-1",
+            NATION_FILE.schema(),
+            new ExternalStreamTableHandle("connector-external-stream"),
+            ImmutableList.of());
+    final OrderByNode orderByNode =
+        new OrderByNode(
+            "id-2",
+            ImmutableList.of(scanNode),
+            ImmutableList.of(
+                FieldAccessTypedExpr.create(new BigIntType(), "n_regionkey"),
+                FieldAccessTypedExpr.create(new BigIntType(), "n_nationkey")),
+            ImmutableList.of(new SortOrder(true, false), new SortOrder(false, false)),
+            false);
+    final Config config =
+        queryConfig(
+            ImmutableMap.of(
+                "spill_enabled",
+                "true",
+                QueryConfig.SPILL_DIRECTORY.key(),
+                spillFolder.newFolder().getPath()));
+    final QueryTask task =
+        session.queryOps().execute(new Query(orderByNode, config, ConnectorConfig.empty()));
+    task.addSplit(
+        scanNode.getId(), new ExternalStreamConnectorSplit("connector-external-stream", es.id()));
+    task.noMoreSplits(scanNode.getId());
+    ExportIteratorTests.assertIterator(task)
+        .assertRowVectorsToString(
+            ResourceTests.readResourceAsString("query-output/tpch-local-merge-1.tsv"))
+        .run();
+    Assert.assertTrue(shrunkBytes[0] > 0);
+    Assert.assertTrue(planStats(task.collectStats(), "id-2").get("spilledBytes").asLong() > 0);
   }
 
   @Test

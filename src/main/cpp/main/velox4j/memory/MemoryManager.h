@@ -43,6 +43,12 @@ class MemoryManager {
 
   arrow::MemoryPool* getArrowPool(const std::string& name);
 
+  /// Frees memory of the queries by spilling them, and returns the bytes it
+  /// releases to the allocation listener. Frees all it can if 'targetBytes' is
+  /// 0, and may free more than 'targetBytes'. A query spills only if its config
+  /// enables spilling.
+  uint64_t shrink(uint64_t targetBytes);
+
  private:
   bool tryDestruct();
 

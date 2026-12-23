@@ -62,6 +62,18 @@ jlong createMemoryManager(JNIEnv* env, jclass clazz, jobject jListener) {
   JNI_METHOD_END(kInvalidObjectHandle)
 }
 
+jlong memoryManagerShrink(
+    JNIEnv* env,
+    jclass clazz,
+    jlong memoryManagerId,
+    jlong targetBytes) {
+  JNI_METHOD_START
+  VELOX_USER_CHECK_GE(targetBytes, 0, "targetBytes must not be negative");
+  auto mm = ObjectStore::retrieve<MemoryManager>(memoryManagerId);
+  return mm->shrink(targetBytes);
+  JNI_METHOD_END(-1L)
+}
+
 jlong createSession(JNIEnv* env, jclass clazz, long memoryManagerId) {
   JNI_METHOD_START
   auto mm = ObjectStore::retrieve<MemoryManager>(memoryManagerId);
@@ -883,6 +895,13 @@ void JniWrapper::initialize(JNIEnv* env) {
       (void*)createMemoryManager,
       kTypeLong,
       "org/boostscale/velox4j/memory/AllocationListener",
+      nullptr);
+  addNativeMethod(
+      "memoryManagerShrink",
+      (void*)memoryManagerShrink,
+      kTypeLong,
+      kTypeLong,
+      kTypeLong,
       nullptr);
   addNativeMethod(
       "createSession", (void*)createSession, kTypeLong, kTypeLong, nullptr);
