@@ -40,11 +40,13 @@ import org.boostscale.velox4j.plan.PlanNode;
 import org.boostscale.velox4j.plan.ProjectNode;
 import org.boostscale.velox4j.plan.TableWriteNode;
 import org.boostscale.velox4j.plan.TopNNode;
+import org.boostscale.velox4j.plan.UnnestNode;
 import org.boostscale.velox4j.plan.ValuesNode;
 import org.boostscale.velox4j.plan.WindowNode;
 import org.boostscale.velox4j.session.Session;
 import org.boostscale.velox4j.sort.SortOrder;
 import org.boostscale.velox4j.test.Velox4jTests;
+import org.boostscale.velox4j.type.ArrayType;
 import org.boostscale.velox4j.type.BooleanType;
 import org.boostscale.velox4j.type.IntegerType;
 import org.boostscale.velox4j.type.RowType;
@@ -259,6 +261,27 @@ public class PlanNodeSerdeTest {
             5,
             true);
     SerdeTests.testISerializableRoundTrip(topNNode);
+  }
+
+  @Test
+  public void testUnnestNode() {
+    final PlanNode scan =
+        SerdeTests.newSampleTableScanNode(
+            "id-1",
+            new RowType(
+                ImmutableList.of("foo", "bar"),
+                ImmutableList.of(new IntegerType(), ArrayType.create(new IntegerType()))));
+    final UnnestNode unnestNode =
+        new UnnestNode(
+            "id-2",
+            ImmutableList.of(FieldAccessTypedExpr.create(new IntegerType(), "foo")),
+            ImmutableList.of(
+                FieldAccessTypedExpr.create(ArrayType.create(new IntegerType()), "bar")),
+            ImmutableList.of("element"),
+            "ordinality",
+            null,
+            ImmutableList.of(scan));
+    SerdeTests.testISerializableRoundTrip(unnestNode);
   }
 
   @Test
