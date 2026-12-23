@@ -37,6 +37,7 @@
 #include "velox4j/eval/Evaluation.h"
 #include "velox4j/query/DriverExecutor.h"
 #include "velox4j/query/IoExecutor.h"
+#include "velox4j/query/SpillExecutor.h"
 #include "velox4j/query/Query.h"
 
 namespace velox4j {
@@ -213,6 +214,13 @@ void initialize(const std::shared_ptr<ConfigArray>& configArray) {
         "{} must not be negative",
         global_config::IO_THREADS.key());
     initializeIoExecutor(ioThreads);
+    const int32_t spillThreads = values.get(global_config::SPILL_THREADS);
+    VELOX_USER_CHECK_GE(
+        spillThreads,
+        0,
+        "{} must not be negative",
+        global_config::SPILL_THREADS.key());
+    initializeSpillExecutor(spillThreads);
     VELOX_USER_CHECK_GE(
         values.get(global_config::MEMORY_TRANSFER_CAPACITY),
         1,

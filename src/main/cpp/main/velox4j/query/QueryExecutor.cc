@@ -22,6 +22,7 @@
 #include "velox4j/connector/Connectors.h"
 #include "velox4j/query/DriverExecutor.h"
 #include "velox4j/query/IoExecutor.h"
+#include "velox4j/query/SpillExecutor.h"
 #include "velox4j/query/Query.h"
 
 #include <utility>
@@ -60,6 +61,10 @@ QueryTask::QueryTask(
     executor_ = std::make_unique<DrainingExecutor>(driverExecutor());
   }
 
+  if (auto* spill = spillExecutor()) {
+    spillExecutor_ = std::make_unique<DrainingExecutor>(spill);
+  }
+
   exec::CursorParameters params;
   params.planNode = query_->plan();
   params.queryCtx = core::QueryCtx::create(
@@ -72,7 +77,7 @@ QueryTask::QueryTask(
               fmt::format("Query Memory Pool - EID {}", std::to_string(eid)),
               memory::MemoryPool::Kind::kAggregate)
           ->shared_from_this(),
-      nullptr,
+      spillExecutor_.get(),
       fmt::format("Query Context - EID {}", std::to_string(eid)));
   if (auto* io = ioExecutor()) {
     ioExecutor_ = std::make_unique<DrainingExecutor>(io);

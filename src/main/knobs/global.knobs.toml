@@ -43,6 +43,12 @@ default = 0
 doc = "The number of threads that preload splits and prefetch file data for the file connector. 0 means none, so drivers read files themselves."
 
 [[knob]]
+key = "velox4j.global.spillThreads"
+type = "int32"
+default = 0
+doc = "The number of threads that spill the operators of all queries, so an operator such as a hash join spills its drivers' data in parallel. 0 means none, so each operator spills on the thread that asks for memory."
+
+[[knob]]
 key = "velox4j.global.memory.transferCapacity"
 type = "int64"
 default = 8388608

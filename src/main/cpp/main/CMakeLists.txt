@@ -19,6 +19,7 @@ set(VELOX4J_SOURCES
     velox4j/query/DrainingExecutor.cc
     velox4j/query/DriverExecutor.cc
     velox4j/query/IoExecutor.cc
+    velox4j/query/SpillExecutor.cc
     velox4j/query/Query.cc
     velox4j/query/QueryExecutor.cc
     velox4j/connector/Connectors.cc
