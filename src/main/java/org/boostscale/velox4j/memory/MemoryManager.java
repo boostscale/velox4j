@@ -39,10 +39,11 @@ public class MemoryManager implements CppObject {
 
   /**
    * Frees memory of this memory manager's queries by spilling them, and returns the bytes it
-   * releases to the allocation listener. Frees all it can if {@code targetBytes} is 0, and may free
-   * more than {@code targetBytes}. A query spills only if its config sets {@code
-   * velox4j.query.spillDirectory} and enables Velox's spilling, such as {@code spill_enabled} and
-   * {@code order_by_spill_enabled}.
+   * releases to the allocation listener. Frees all it can if {@code targetBytes} is 0, and
+   * otherwise spills at least the larger of {@code targetBytes} and {@code
+   * velox4j.global.memory.minReclaimBytes} if the queries hold that much. A query spills only if
+   * its config sets {@code velox4j.query.spillDirectory} and enables Velox's spilling, such as
+   * {@code spill_enabled} and {@code order_by_spill_enabled}.
    */
   public long shrink(long targetBytes) {
     return JniApi.memoryManagerShrink(this, targetBytes);

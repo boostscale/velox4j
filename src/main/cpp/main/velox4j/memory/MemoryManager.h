@@ -41,8 +41,9 @@ class MemoryManager {
 
   /// Frees memory of the queries by spilling them, and returns the bytes it
   /// releases to the allocation listener. Frees all it can if 'targetBytes' is
-  /// 0, and may free more than 'targetBytes'. A query spills only if its config
-  /// enables spilling.
+  /// 0, and otherwise spills at least the larger of 'targetBytes' and
+  /// velox4j.global.memory.minReclaimBytes if the queries hold that much. A
+  /// query spills only if its config enables spilling.
   uint64_t shrink(uint64_t targetBytes);
 
  private:
