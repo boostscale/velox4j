@@ -81,6 +81,7 @@ QueryTask::QueryTask(
       connector::ConnectorRegistry::kRegistryKey,
       newConnectors(ioExecutor_.get()));
   params.taskIdPrefix = fmt::format("Task - EID {}", std::to_string(eid));
+  params.spillDirectory = knobs.get(query_config::SPILL_DIRECTORY);
   if (parallel) {
     params.serialExecution = false;
     params.maxDrivers = maxDrivers;

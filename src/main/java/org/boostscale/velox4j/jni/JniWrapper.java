@@ -37,6 +37,8 @@ final class JniWrapper {
   // For Memory.
   static native long createMemoryManager(AllocationListener listener);
 
+  static native long memoryManagerShrink(long memoryManagerId, long targetBytes);
+
   // For Lifecycle.
   static native long createSession(long memoryManagerId);
 

@@ -29,6 +29,7 @@
 #include <velox/functions/sparksql/aggregates/Register.h>
 #include <velox/functions/sparksql/registration/Register.h>
 #include <velox/functions/sparksql/window/WindowFunctionsRegistration.h>
+#include <velox/serializers/PrestoSerializer.h>
 #include "velox4j/config/Config.h"
 #include "velox4j/config/GlobalConfig.h"
 #include "velox4j/connector/Connectors.h"
@@ -75,6 +76,8 @@ void initForSpark() {
       "", true /*registerCompanionFunctions*/, true /*overwrite*/);
   window::prestosql::registerAllWindowFunctions();
   functions::window::sparksql::registerWindowFunctions("");
+  // Velox writes spill files in the Presto format.
+  serializer::presto::PrestoVectorSerde::registerNamedVectorSerde();
 
   ConfigArray::registerSerDe();
   ConnectorConfigArray::registerSerDe();
@@ -137,6 +140,8 @@ void initForFlink() {
       "", true /*registerCompanionFunctions*/, true /*overwrite*/);
   window::prestosql::registerAllWindowFunctions();
   functions::window::sparksql::registerWindowFunctions("");
+  // Velox writes spill files in the Presto format.
+  serializer::presto::PrestoVectorSerde::registerNamedVectorSerde();
   // Spark's registration above overwrites Presto's BIGINT row_number/rank/
   // dense_rank with INTEGER variants. ANSI SQL and most non-Spark engines
   // specify BIGINT return types for these ranking functions, and the Velox

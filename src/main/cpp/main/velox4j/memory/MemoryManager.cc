@@ -133,10 +133,12 @@ class ListenableArbitrator : public velox::memory::MemoryArbitrator {
           "ListenableArbitrator should only be used within a single root pool");
       pool = candidates_.begin()->first;
     }
-    pool->reclaim(
-        targetBytes,
-        memoryReclaimMaxWaitMs_,
-        status); // ignore the output
+    if (allowSpill) {
+      pool->reclaim(
+          targetBytes,
+          memoryReclaimMaxWaitMs_,
+          status); // ignore the output
+    }
     return shrinkCapacityInternal(pool, 0);
   }
 
@@ -404,5 +406,10 @@ arrow::MemoryPool* MemoryManager::getArrowPool(const std::string& name) {
   arrowPoolRefs_[name] =
       std::make_unique<ArrowMemoryPool>(arrowAllocator_.get());
   return arrowPoolRefs_[name].get();
+}
+
+uint64_t MemoryManager::shrink(uint64_t targetBytes) {
+  return veloxMemoryManager_->shrinkPools(
+      targetBytes, /*allowSpill=*/true, /*allowAbort=*/false);
 }
 } // namespace velox4j

@@ -14,6 +14,7 @@
 package org.boostscale.velox4j.memory;
 
 import org.boostscale.velox4j.jni.CppObject;
+import org.boostscale.velox4j.jni.JniApi;
 
 /**
  * A memory manager for Velox4J. One memory manager can be bound to different Velox4J sessions or to
@@ -34,5 +35,16 @@ public class MemoryManager implements CppObject {
   @Override
   public long id() {
     return id;
+  }
+
+  /**
+   * Frees memory of this memory manager's queries by spilling them, and returns the bytes it
+   * releases to the allocation listener. Frees all it can if {@code targetBytes} is 0, and may free
+   * more than {@code targetBytes}. A query spills only if its config sets {@code
+   * velox4j.query.spillDirectory} and enables Velox's spilling, such as {@code spill_enabled} and
+   * {@code order_by_spill_enabled}.
+   */
+  public long shrink(long targetBytes) {
+    return JniApi.memoryManagerShrink(this, targetBytes);
   }
 }
