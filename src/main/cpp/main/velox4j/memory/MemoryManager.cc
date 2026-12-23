@@ -95,10 +95,8 @@ class ListenableArbitrator : public velox::memory::MemoryArbitrator {
       pool = candidates_.begin()->first;
     }
     if (allowSpill) {
-      pool->reclaim(
-          targetBytes,
-          memoryMaxWaitMs_,
-          status); // ignore the output
+      pool->reclaim(targetBytes, memoryMaxWaitMs_,
+                    status); // ignore the output
     }
     return shrinkCapacityInternal(pool, 0);
   }
