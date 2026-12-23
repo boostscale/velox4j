@@ -72,7 +72,10 @@ public class QueryConfigTest {
     final VeloxException e =
         Assert.assertThrows(VeloxException.class, () -> executeValuesQuery(queryConfig));
     Assert.assertTrue(
-        e.getMessage(), e.getMessage().contains("velox4j.query.maxDrivers must be at least 1"));
+        e.getMessage(),
+        e.getMessage()
+            .contains(
+                "Invalid value '0' for knob 'velox4j.query.maxDrivers', expected a value >= 1"));
   }
 
   @Test

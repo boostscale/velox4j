@@ -6,6 +6,7 @@ knobconf_generate(velox4j_query_config SPEC
 
 # Variables.
 set(VELOX4J_SOURCES
+    velox4j/init/Globals.cc
     velox4j/init/Init.cc
     velox4j/jni/JniCommon.cc
     velox4j/jni/JniError.cc
@@ -17,8 +18,6 @@ set(VELOX4J_SOURCES
     velox4j/lifecycle/Session.cc
     velox4j/arrow/Arrow.cc
     velox4j/query/DrainingExecutor.cc
-    velox4j/query/DriverExecutor.cc
-    velox4j/query/IoExecutor.cc
     velox4j/query/Query.cc
     velox4j/query/QueryExecutor.cc
     velox4j/connector/Connectors.cc

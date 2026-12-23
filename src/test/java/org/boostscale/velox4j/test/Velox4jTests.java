@@ -27,6 +27,8 @@ public class Velox4jTests {
     }
     // So every test that reads files also preloads splits through the IO threads.
     Velox4j.configure(GlobalConfig.IO_THREADS, Runtime.getRuntime().availableProcessors());
+    // So every test that spills writes through the spill threads.
+    Velox4j.configure(GlobalConfig.SPILL_THREADS, Runtime.getRuntime().availableProcessors());
     Velox4j.initialize();
   }
 }

@@ -20,8 +20,7 @@
 #include <velox/exec/Task.h>
 #include "velox4j/config/QueryConfig.h"
 #include "velox4j/connector/Connectors.h"
-#include "velox4j/query/DriverExecutor.h"
-#include "velox4j/query/IoExecutor.h"
+#include "velox4j/init/Globals.h"
 #include "velox4j/query/Query.h"
 
 #include <utility>
@@ -53,11 +52,13 @@ QueryTask::QueryTask(
   const bool parallel = knobs.get(query_config::EXECUTION_MODE) ==
       query_config::ExecutionMode::PARALLEL;
   const int32_t maxDrivers = knobs.get(query_config::MAX_DRIVERS);
-  VELOX_USER_CHECK_GE(
-      maxDrivers, 1, "{} must be at least 1", query_config::MAX_DRIVERS.key());
 
   if (parallel) {
-    executor_ = std::make_unique<DrainingExecutor>(driverExecutor());
+    executor_ = std::make_unique<DrainingExecutor>(globals().driverExecutor);
+  }
+
+  if (auto* spill = globals().spillExecutor) {
+    spillExecutor_ = std::make_unique<DrainingExecutor>(spill);
   }
 
   exec::CursorParameters params;
@@ -72,9 +73,9 @@ QueryTask::QueryTask(
               fmt::format("Query Memory Pool - EID {}", std::to_string(eid)),
               memory::MemoryPool::Kind::kAggregate)
           ->shared_from_this(),
-      nullptr,
+      spillExecutor_.get(),
       fmt::format("Query Context - EID {}", std::to_string(eid)));
-  if (auto* io = ioExecutor()) {
+  if (auto* io = globals().ioExecutor) {
     ioExecutor_ = std::make_unique<DrainingExecutor>(io);
   }
   params.queryCtx->setRegistry(

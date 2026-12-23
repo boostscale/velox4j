@@ -20,7 +20,8 @@ doc = "How a query task runs the query: SERIAL on the thread that reads its outp
 key = "velox4j.query.maxDrivers"
 type = "int32"
 default = 1
-doc = "In PARALLEL execution mode, the number of drivers each pipeline of the query runs. At least 1."
+check = { gte = 1 }
+doc = "In PARALLEL execution mode, the number of drivers each pipeline of the query runs."
 
 [[knob]]
 key = "velox4j.query.spillDirectory"

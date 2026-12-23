@@ -80,6 +80,10 @@ class QueryTask : public ExportIterator {
   // and is null if Velox4J has no IO threads. Declared before cursor_, so it
   // waits for the task's reads after the cursor is gone.
   std::unique_ptr<DrainingExecutor> ioExecutor_;
+  // Spills the task's operators in parallel, and is null if Velox4J has no
+  // spill threads. Declared before cursor_, so it waits for the task's spills
+  // after the cursor is gone.
+  std::unique_ptr<DrainingExecutor> spillExecutor_;
   std::unique_ptr<facebook::velox::exec::TaskCursor> cursor_;
   std::vector<std::shared_ptr<facebook::velox::exec::Driver>> drivers_{};
   // Valid after the cursor reports that the task is blocked: fulfilled when it
