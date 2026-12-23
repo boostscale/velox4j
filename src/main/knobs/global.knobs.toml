@@ -59,6 +59,13 @@ check = { gte = 1 }
 doc = "The bytes by which the memory of a memory manager grows: it asks its allocation listener for memory in multiples of it. A larger value calls the listener less often, but takes memory in coarser steps."
 
 [[knob]]
+key = "velox4j.global.memory.minReclaimBytes"
+type = "int64"
+default = 134217728
+check = { gte = 1 }
+doc = "The fewest bytes a spill frees, unless the queries hold less: a request to free 8 MB spills 128 MB by default. Each spill pauses the query, so a smaller value pauses it more often, as a full aggregation that frees a little at a time does. The default is that of Velox's own arbitrator."
+
+[[knob]]
 key = "velox4j.global.memory.maxWaitMs"
 type = "int64"
 default = 60000

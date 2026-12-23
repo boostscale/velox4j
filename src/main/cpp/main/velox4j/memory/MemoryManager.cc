@@ -34,7 +34,9 @@ class ListenableArbitrator : public velox::memory::MemoryArbitrator {
         memoryPoolTransferCapacity_(
             globals().config.get(global_config::MEMORY_TRANSFER_CAPACITY)),
         memoryMaxWaitMs_(
-            globals().config.get(global_config::MEMORY_MAX_WAIT_MS)) {}
+            globals().config.get(global_config::MEMORY_MAX_WAIT_MS)),
+        memoryMinReclaimBytes_(
+            globals().config.get(global_config::MEMORY_MIN_RECLAIM_BYTES)) {}
   std::string kind() const override {
     return kind_;
   }
@@ -95,7 +97,13 @@ class ListenableArbitrator : public velox::memory::MemoryArbitrator {
       pool = candidates_.begin()->first;
     }
     if (allowSpill) {
-      pool->reclaim(targetBytes, memoryMaxWaitMs_,
+      // Spills at least memoryMinReclaimBytes_, because each spill pauses the
+      // query, and a query short of memory asks for a few MB at a time.
+      // 0 means all.
+      const uint64_t reclaimBytes = targetBytes == 0
+          ? 0
+          : std::max<uint64_t>(targetBytes, memoryMinReclaimBytes_);
+      pool->reclaim(reclaimBytes, memoryMaxWaitMs_,
                     status); // ignore the output
     }
     return shrinkCapacityInternal(pool, 0);
@@ -171,6 +179,7 @@ class ListenableArbitrator : public velox::memory::MemoryArbitrator {
 
   const uint64_t memoryPoolTransferCapacity_;
   const uint64_t memoryMaxWaitMs_;
+  const uint64_t memoryMinReclaimBytes_;
   AllocationListener* listener_{nullptr};
 
   mutable std::mutex mutex_;
