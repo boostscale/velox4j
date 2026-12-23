@@ -16,8 +16,17 @@
 
 #include <velox/common/serialization/Serializable.h>
 #include <velox/core/QueryConfig.h>
+#include "velox4j/config/GlobalConfig.h"
 
 namespace velox4j {
+/// Sets the global knobs that globalConfig() returns. Called once, by
+/// initialize().
+void setGlobalConfig(global_config::Knobs knobs);
+
+/// Returns the global knobs that Velox4J was initialized with. Throws if
+/// Velox4J is not initialized.
+const global_config::Knobs& globalConfig();
+
 /// A JSON-able class that stores a generic configuration array.
 /// The configuration array is represented in string-to-string key
 /// value pairs.

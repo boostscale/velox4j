@@ -55,8 +55,7 @@ void initialize0(JNIEnv* env, jclass clazz, jstring globalConfJson) {
 
 jlong createMemoryManager(JNIEnv* env, jclass clazz, jobject jListener) {
   JNI_METHOD_START
-  auto listener = std::make_unique<BlockAllocationListener>(
-      std::make_unique<JavaAllocationListener>(env, jListener), 8 << 10 << 10);
+  auto listener = std::make_unique<JavaAllocationListener>(env, jListener);
   auto mm = std::make_shared<MemoryManager>(std::move(listener));
   return ObjectStore::global()->save(mm);
   JNI_METHOD_END(kInvalidObjectHandle)

@@ -26,7 +26,6 @@ set(VELOX4J_SOURCES
     velox4j/memory/AllocationListener.cc
     velox4j/memory/JavaAllocationListener.cc
     velox4j/memory/MemoryManager.cc
-    velox4j/memory/ArrowMemoryPool.cc
     velox4j/config/Config.cc
     velox4j/eval/Evaluation.cc
     velox4j/eval/Evaluator.cc

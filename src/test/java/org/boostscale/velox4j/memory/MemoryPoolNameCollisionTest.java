@@ -47,7 +47,7 @@ import org.boostscale.velox4j.type.RowType;
  *
  * <p>Memory pools are intentionally shared by name (e.g. "Query Serde Memory Pool") across calls to
  * avoid creation overhead. Thread safety is ensured by {@code std::lock_guard} in {@code
- * getVeloxPool()} and {@code getArrowPool()}.
+ * getVeloxPool()}.
  */
 public class MemoryPoolNameCollisionTest {
 

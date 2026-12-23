@@ -13,67 +13,28 @@
  */
 
 #include "velox4j/memory/MemoryManager.h"
-#include "velox4j/memory/ArrowMemoryPool.h"
+#include <chrono>
+#include <thread>
+#include "velox4j/config/Config.h"
 
 namespace velox4j {
 using namespace facebook;
 
 namespace {
 
-constexpr std::string_view kMemoryPoolInitialCapacity{
-    "memory-pool-initial-capacity"};
-constexpr std::string_view kDefaultMemoryPoolInitialCapacity{"256MB"};
-constexpr std::string_view kMemoryPoolTransferCapacity{
-    "memory-pool-transfer-capacity"};
-constexpr std::string_view kDefaultMemoryPoolTransferCapacity{"128MB"};
-constexpr std::string_view kMemoryReclaimMaxWaitMs{
-    "memory-reclaim-max-wait-time"};
-constexpr std::string_view kDefaultMemoryReclaimMaxWaitMs{"3600000ms"};
-
-template <typename T>
-T getConfig(
-    const std::unordered_map<std::string, std::string>& configs,
-    const std::string_view& key,
-    const T& defaultValue) {
-  if (configs.count(std::string(key)) > 0) {
-    try {
-      return folly::to<T>(configs.at(std::string(key)));
-    } catch (const std::exception& e) {
-      VELOX_USER_FAIL(
-          "Failed while parsing SharedArbitrator configs: {}", e.what());
-    }
-  }
-  return defaultValue;
-}
-
-uint64_t toCapacityBytes(const std::string& value) {
-  auto result =
-      velox::config::tryToCapacity(value, velox::config::CapacityUnit::BYTE);
-  VELOX_USER_CHECK(
-      result.hasValue(), "{}: {}", result.error().message(), value);
-  return result.value();
-}
+// How long a driver waits before it asks the allocation listener for memory
+// again.
+constexpr std::chrono::milliseconds kGrowRetryInterval{100};
 
 class ListenableArbitrator : public velox::memory::MemoryArbitrator {
  public:
   ListenableArbitrator(const Config& config, AllocationListener* listener)
       : MemoryArbitrator(config),
         listener_(listener),
-        memoryPoolInitialCapacity_(toCapacityBytes(getConfig<std::string>(
-            config.extraConfigs,
-            kMemoryPoolInitialCapacity,
-            std::string(kDefaultMemoryPoolInitialCapacity)))),
-        memoryPoolTransferCapacity_(toCapacityBytes(getConfig<std::string>(
-            config.extraConfigs,
-            kMemoryPoolTransferCapacity,
-            std::string(kDefaultMemoryPoolTransferCapacity)))),
-        memoryReclaimMaxWaitMs_(
-            std::chrono::duration_cast<std::chrono::milliseconds>(
-                velox::config::toDuration(getConfig<std::string>(
-                    config.extraConfigs,
-                    kMemoryReclaimMaxWaitMs,
-                    std::string(kDefaultMemoryReclaimMaxWaitMs))))
-                .count()) {}
+        memoryPoolTransferCapacity_(
+            globalConfig().get(global_config::MEMORY_TRANSFER_CAPACITY)),
+        memoryMaxWaitMs_(
+            globalConfig().get(global_config::MEMORY_MAX_WAIT_MS)) {}
   std::string kind() const override {
     return kind_;
   }
@@ -134,10 +95,8 @@ class ListenableArbitrator : public velox::memory::MemoryArbitrator {
       pool = candidates_.begin()->first;
     }
     if (allowSpill) {
-      pool->reclaim(
-          targetBytes,
-          memoryReclaimMaxWaitMs_,
-          status); // ignore the output
+      pool->reclaim(targetBytes, memoryMaxWaitMs_,
+                    status); // ignore the output
     }
     return shrinkCapacityInternal(pool, 0);
   }
@@ -174,12 +133,24 @@ class ListenableArbitrator : public velox::memory::MemoryArbitrator {
     auto reclaimedFreeBytes = shrinkPool(pool, 0);
     auto neededBytes = velox::bits::roundUp(
         bytes - reclaimedFreeBytes, memoryPoolTransferCapacity_);
-    try {
-      listener_->allocationChanged(neededBytes);
-    } catch (const std::exception& e) {
-      // if allocationChanged failed, we need to free the reclaimed bytes
-      listener_->allocationChanged(-reclaimedFreeBytes);
-      throw;
+    // The listener refuses when it can't free enough memory by spilling, such
+    // as while another driver stores a batch, which a spill can't interrupt. So
+    // asks again until the time limit, as Velox's own arbitrator waits for
+    // memory. Meanwhile this driver is suspended, so the others can spill.
+    const auto deadline = std::chrono::steady_clock::now() +
+        std::chrono::milliseconds(memoryMaxWaitMs_);
+    while (true) {
+      try {
+        listener_->allocationChanged(neededBytes);
+        break;
+      } catch (const std::exception&) {
+        if (std::chrono::steady_clock::now() >= deadline) {
+          // Gives back the free capacity taken from the pool above.
+          listener_->allocationChanged(-reclaimedFreeBytes);
+          throw;
+        }
+      }
+      std::this_thread::sleep_for(kGrowRetryInterval);
     }
     auto ret = growPool(pool, reclaimedFreeBytes + neededBytes, bytes);
     VELOX_CHECK(
@@ -198,9 +169,8 @@ class ListenableArbitrator : public velox::memory::MemoryArbitrator {
     return freeBytes;
   }
 
-  const uint64_t memoryPoolInitialCapacity_; // FIXME: Unused.
   const uint64_t memoryPoolTransferCapacity_;
-  const uint64_t memoryReclaimMaxWaitMs_;
+  const uint64_t memoryMaxWaitMs_;
   AllocationListener* listener_{nullptr};
 
   mutable std::mutex mutex_;
@@ -241,9 +211,6 @@ class ArbitratorFactoryRegister {
 
 MemoryManager::MemoryManager(std::unique_ptr<AllocationListener> listener)
     : listener_(std::move(listener)) {
-  arrowAllocator_ = std::make_unique<ListenableMemoryAllocator>(
-      defaultMemoryAllocator().get(), listener_.get());
-  std::unordered_map<std::string, std::string> extraArbitratorConfigs;
   ArbitratorFactoryRegister afr(listener_.get());
   velox::memory::MemoryManager::Options mmOptions;
   mmOptions.alignment = velox::memory::MemoryAllocator::kDefaultAlignment;
@@ -252,7 +219,6 @@ MemoryManager::MemoryManager(std::unique_ptr<AllocationListener> listener)
   mmOptions.coreOnAllocationFailureEnabled = false;
   mmOptions.allocatorCapacity = velox::memory::kMaxMemory;
   mmOptions.arbitratorKind = afr.getKind();
-  mmOptions.extraArbitratorConfigs = extraArbitratorConfigs;
   veloxMemoryManager_ =
       std::make_unique<velox::memory::MemoryManager>(mmOptions);
   veloxRootPool_ = veloxMemoryManager_->addRootPool(
@@ -267,16 +233,6 @@ void logErrorOnLeak(const velox::memory::MemoryPool* pool, bool& leakFound) {
     LOG(ERROR)
         << "[Velox4J MemoryManager DTOR] "
         << "Memory leak found on Velox memory pool: " << pool->toString()
-        << ". "
-        << "Please make sure your code released all opened resources already.";
-    leakFound = true;
-  }
-}
-void logErrorOnLeak(const arrow::MemoryPool* pool, bool& leakFound) {
-  if (pool->bytes_allocated() != 0) {
-    LOG(ERROR)
-        << "[Velox4J MemoryManager DTOR] "
-        << "Memory leak found on Arrow memory pool: " << pool->backend_name()
         << ". "
         << "Please make sure your code released all opened resources already.";
     leakFound = true;
@@ -338,14 +294,6 @@ bool MemoryManager::tryDestruct() {
         tracePoolCount);
   }
   veloxMemoryManager_.reset();
-
-  // Applies similar rule for Arrow memory pool.
-  for (const auto& pair : arrowPoolRefs_) {
-    const auto& arrowPool = pair.second;
-    VELOX_CHECK_NOT_NULL(arrowPool);
-    logErrorOnLeak(arrowPool.get(), leakFound);
-  }
-  arrowPoolRefs_.clear();
   return !leakFound;
 }
 
@@ -396,16 +344,6 @@ velox::memory::MemoryPool* MemoryManager::getVeloxPool(
     }
   }
   VELOX_FAIL("Unreachable code");
-}
-
-arrow::MemoryPool* MemoryManager::getArrowPool(const std::string& name) {
-  std::lock_guard<std::mutex> guard(poolMutex_);
-  if (arrowPoolRefs_.count(name) > 0) {
-    return arrowPoolRefs_[name].get();
-  }
-  arrowPoolRefs_[name] =
-      std::make_unique<ArrowMemoryPool>(arrowAllocator_.get());
-  return arrowPoolRefs_[name].get();
 }
 
 uint64_t MemoryManager::shrink(uint64_t targetBytes) {
