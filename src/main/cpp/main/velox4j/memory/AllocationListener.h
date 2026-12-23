@@ -45,36 +45,4 @@ class AllocationListener {
   AllocationListener() = default;
 };
 
-/// Memory changes will be round to specified block size which aim to decrease
-/// delegated listener calls.
-// The class must be thread safe.
-class BlockAllocationListener final : public AllocationListener {
- public:
-  BlockAllocationListener(
-      std::unique_ptr<AllocationListener> delegated,
-      int64_t blockSize)
-      : delegated_(std::move(delegated)), blockSize_(blockSize) {}
-
-  void allocationChanged(int64_t diff) override;
-
-  const int64_t currentBytes() const override {
-    return reservationBytes_;
-  }
-
-  const int64_t peakBytes() const override {
-    return peakBytes_;
-  }
-
- private:
-  inline int64_t reserve(int64_t diff);
-
-  const std::unique_ptr<AllocationListener> delegated_;
-  const int64_t blockSize_;
-  int64_t blocksReserved_{0L};
-  int64_t usedBytes_{0L};
-  int64_t peakBytes_{0L};
-  int64_t reservationBytes_{0L};
-
-  mutable std::mutex mutex_;
-};
 } // namespace velox4j

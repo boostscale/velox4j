@@ -14,13 +14,11 @@
 
 #pragma once
 
-#include <arrow/memory_pool.h>
 #include <velox/common/config/Config.h>
 #include <velox/common/memory/Memory.h>
 #include <memory>
 #include <mutex>
 #include "velox4j/memory/AllocationListener.h"
-#include "velox4j/memory/ArrowMemoryPool.h"
 
 namespace velox4j {
 
@@ -41,8 +39,6 @@ class MemoryManager {
       const std::string& name,
       const facebook::velox::memory::MemoryPool::Kind& kind);
 
-  arrow::MemoryPool* getArrowPool(const std::string& name);
-
   /// Frees memory of the queries by spilling them, and returns the bytes it
   /// releases to the allocation listener. Frees all it can if 'targetBytes' is
   /// 0, and may free more than 'targetBytes'. A query spills only if its config
@@ -53,9 +49,6 @@ class MemoryManager {
   bool tryDestruct();
 
   const std::unique_ptr<AllocationListener> listener_;
-  std::unique_ptr<MemoryAllocator> arrowAllocator_;
-  std::unordered_map<std::string, std::unique_ptr<arrow::MemoryPool>>
-      arrowPoolRefs_;
   std::unique_ptr<facebook::velox::memory::MemoryManager> veloxMemoryManager_;
   std::shared_ptr<facebook::velox::memory::MemoryPool> veloxRootPool_;
   std::unordered_map<

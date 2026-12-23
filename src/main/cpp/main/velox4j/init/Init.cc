@@ -173,8 +173,8 @@ void initForFlink() {
 
 void initialize(const std::shared_ptr<ConfigArray>& configArray) {
   init([&]() -> void {
-    const global_config::Knobs values =
-        global_config::parse(configArray->toMap());
+    setGlobalConfig(global_config::parse(configArray->toMap()));
+    const global_config::Knobs& values = globalConfig();
     // Set before the preset's registrations, so their messages are filtered
     // too.
     switch (values.get(global_config::LOGGING_MIN_LEVEL)) {
@@ -213,6 +213,16 @@ void initialize(const std::shared_ptr<ConfigArray>& configArray) {
         "{} must not be negative",
         global_config::IO_THREADS.key());
     initializeIoExecutor(ioThreads);
+    VELOX_USER_CHECK_GE(
+        values.get(global_config::MEMORY_TRANSFER_CAPACITY),
+        1,
+        "{} must be at least 1",
+        global_config::MEMORY_TRANSFER_CAPACITY.key());
+    VELOX_USER_CHECK_GE(
+        values.get(global_config::MEMORY_MAX_WAIT_MS),
+        1,
+        "{} must be at least 1",
+        global_config::MEMORY_MAX_WAIT_MS.key());
   });
 }
 } // namespace velox4j
