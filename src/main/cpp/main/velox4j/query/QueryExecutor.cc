@@ -52,8 +52,6 @@ QueryTask::QueryTask(
   const bool parallel = knobs.get(query_config::EXECUTION_MODE) ==
       query_config::ExecutionMode::PARALLEL;
   const int32_t maxDrivers = knobs.get(query_config::MAX_DRIVERS);
-  VELOX_USER_CHECK_GE(
-      maxDrivers, 1, "{} must be at least 1", query_config::MAX_DRIVERS.key());
 
   if (parallel) {
     executor_ = std::make_unique<DrainingExecutor>(globals().driverExecutor);

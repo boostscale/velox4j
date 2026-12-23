@@ -34,28 +34,33 @@ doc = "The lowest severity of the messages that Velox logs (glog's FLAGS_minlogl
 key = "velox4j.global.driverThreads"
 type = "int32"
 default = 0
+check = { gte = 0 }
 doc = "The number of threads that run the drivers of all PARALLEL-mode queries. 0 means the number of CPU cores."
 
 [[knob]]
 key = "velox4j.global.ioThreads"
 type = "int32"
 default = 0
+check = { gte = 0 }
 doc = "The number of threads that preload splits and prefetch file data for the file connector. 0 means none, so drivers read files themselves."
 
 [[knob]]
 key = "velox4j.global.spillThreads"
 type = "int32"
 default = 0
+check = { gte = 0 }
 doc = "The number of threads that spill the operators of all queries, so an operator such as a hash join spills its drivers' data in parallel. 0 means none, so each operator spills on the thread that asks for memory."
 
 [[knob]]
 key = "velox4j.global.memory.transferCapacity"
 type = "int64"
 default = 8388608
-doc = "The bytes by which the memory of a memory manager grows: it asks its allocation listener for memory in multiples of it. A larger value calls the listener less often, but takes memory in coarser steps. At least 1."
+check = { gte = 1 }
+doc = "The bytes by which the memory of a memory manager grows: it asks its allocation listener for memory in multiples of it. A larger value calls the listener less often, but takes memory in coarser steps."
 
 [[knob]]
 key = "velox4j.global.memory.maxWaitMs"
 type = "int64"
 default = 60000
-doc = "The longest a query waits for memory, in milliseconds: how long a spill waits for the query's drivers to pause, and how long a driver keeps asking the allocation listener for memory after it refuses, which spills between tries. Then the query fails. At least 1, because Velox waits without a limit for 0."
+check = { gte = 1 }
+doc = "The longest a query waits for memory, in milliseconds: how long a spill waits for the query's drivers to pause, and how long a driver keeps asking the allocation listener for memory after it refuses, which spills between tries. Then the query fails. Not 0, because Velox waits without a limit for 0."
