@@ -103,8 +103,10 @@ class ListenableArbitrator : public velox::memory::MemoryArbitrator {
       const uint64_t reclaimBytes = targetBytes == 0
           ? 0
           : std::max<uint64_t>(targetBytes, memoryMinReclaimBytes_);
-      pool->reclaim(reclaimBytes, memoryMaxWaitMs_,
-                    status); // ignore the output
+      pool->reclaim(
+          reclaimBytes,
+          memoryMaxWaitMs_,
+          status); // ignore the output
     }
     return shrinkCapacityInternal(pool, 0);
   }
