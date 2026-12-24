@@ -24,7 +24,8 @@ public enum JoinType {
   RIGHT_SEMI_FILTER("RIGHT SEMI (FILTER)"),
   LEFT_SEMI_PROJECT("LEFT SEMI (PROJECT)"),
   RIGHT_SEMI_PROJECT("RIGHT SEMI (PROJECT)"),
-  ANTI("ANTI");
+  ANTI("ANTI"),
+  RIGHT_ANTI("RIGHT ANTI");
 
   private final String value;
 
