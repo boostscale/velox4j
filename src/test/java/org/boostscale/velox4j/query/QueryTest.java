@@ -769,6 +769,39 @@ public abstract class QueryTest {
   }
 
   @Test
+  public void testHashJoinRightAnti() {
+    final TableScanNode regionScanNode = newSampleTableScanNode("id-1", REGION_FILE.schema());
+    final TableScanNode nationScanNode = newSampleTableScanNode("id-2", NATION_FILE.schema());
+    // Returns the nations whose key is no region's key: regions 0 to 4 match nations 0 to 4.
+    final HashJoinNode hashJoinNode =
+        new HashJoinNode(
+            "id-3",
+            JoinType.RIGHT_ANTI,
+            ImmutableList.of(FieldAccessTypedExpr.create(new BigIntType(), "r_regionkey")),
+            ImmutableList.of(FieldAccessTypedExpr.create(new BigIntType(), "n_nationkey")),
+            null,
+            regionScanNode,
+            nationScanNode,
+            new RowType(
+                ImmutableList.of("n_nationkey", "n_name"),
+                ImmutableList.of(new BigIntType(), new VarCharType())),
+            false,
+            false,
+            false);
+    final Query query = new Query(hashJoinNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
+    task.addSplit(regionScanNode.getId(), newSampleSplit(REGION_FILE.file()));
+    task.addSplit(nationScanNode.getId(), newSampleSplit(NATION_FILE.file()));
+    task.noMoreSplits(regionScanNode.getId());
+    task.noMoreSplits(nationScanNode.getId());
+    ExportIteratorTests.assertIterator(task)
+        .assertNumRowVectors(1)
+        .assertRowVectorToString(
+            0, ResourceTests.readResourceAsString("query-output/tpch-join-right-anti-1.tsv"))
+        .run();
+  }
+
+  @Test
   public void testOrderBy() {
     final File file = NATION_FILE.file();
     final RowType outputType = NATION_FILE.schema();
