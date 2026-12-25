@@ -30,6 +30,7 @@ import org.boostscale.velox4j.partition.GatherPartitionFunctionSpec;
 import org.boostscale.velox4j.partition.HashPartitionFunctionSpec;
 import org.boostscale.velox4j.partition.RoundRobinPartitionFunctionSpec;
 import org.boostscale.velox4j.plan.AggregationNode;
+import org.boostscale.velox4j.plan.ExpandNode;
 import org.boostscale.velox4j.plan.FilterNode;
 import org.boostscale.velox4j.plan.HashJoinNode;
 import org.boostscale.velox4j.plan.LimitNode;
@@ -164,6 +165,7 @@ public final class ISerializableRegistry {
     NAME_REGISTRY.registerClass("TopNNode", TopNNode.class);
     NAME_REGISTRY.registerClass("TopNRowNumberNode", TopNRowNumberNode.class);
     NAME_REGISTRY.registerClass("UnnestNode", UnnestNode.class);
+    NAME_REGISTRY.registerClass("ExpandNode", ExpandNode.class);
   }
 
   private static void registerPartitionFunctionSpecs() {

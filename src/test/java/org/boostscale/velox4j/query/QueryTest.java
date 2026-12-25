@@ -62,6 +62,7 @@ import org.boostscale.velox4j.test.dataset.tpch.TpchTableName;
 import org.boostscale.velox4j.type.*;
 import org.boostscale.velox4j.variant.BigIntValue;
 import org.boostscale.velox4j.variant.BooleanValue;
+import org.boostscale.velox4j.variant.VarCharValue;
 import org.boostscale.velox4j.window.BoundType;
 import org.boostscale.velox4j.window.WindowFrame;
 import org.boostscale.velox4j.window.WindowFunction;
@@ -1104,6 +1105,39 @@ public abstract class QueryTest {
         .assertNumRowVectors(1)
         .assertRowVectorToString(
             0, ResourceTests.readResourceAsString("query-output/tpch-topn-row-number-1.tsv"))
+        .run();
+  }
+
+  @Test
+  public void testExpand() {
+    final File file = NATION_FILE.file();
+    final RowType outputType = NATION_FILE.schema();
+    final TableScanNode scanNode = newSampleTableScanNode("id-1", outputType);
+    final FieldAccessTypedExpr regionKey =
+        FieldAccessTypedExpr.create(new BigIntType(), "n_regionkey");
+    final FieldAccessTypedExpr name = FieldAccessTypedExpr.create(new VarCharType(), "n_name");
+    // As Spark's ROLLUP(n_regionkey, n_name): each row by both keys, then by the region alone.
+    final ExpandNode expandNode =
+        new ExpandNode(
+            "id-2",
+            ImmutableList.of(scanNode),
+            ImmutableList.of(
+                ImmutableList.of(
+                    regionKey,
+                    name,
+                    ConstantTypedExpr.create(new BigIntType(), new BigIntValue(0L))),
+                ImmutableList.of(
+                    regionKey,
+                    ConstantTypedExpr.create(new VarCharType(), new VarCharValue(null)),
+                    ConstantTypedExpr.create(new BigIntType(), new BigIntValue(1L)))),
+            ImmutableList.of("n_regionkey", "n_name", "gid"));
+    final Query query = new Query(expandNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
+    task.addSplit(scanNode.getId(), newSampleSplit(file));
+    task.noMoreSplits(scanNode.getId());
+    ExportIteratorTests.assertIterator(task)
+        .assertRowVectorsToString(
+            ResourceTests.readResourceAsString("query-output/tpch-expand-1.tsv"))
         .run();
   }
 
