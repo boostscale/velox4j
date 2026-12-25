@@ -408,6 +408,8 @@ public abstract class QueryTest {
     Assert.assertEquals(ExportIterator.State.AVAILABLE, task.advance());
     Assert.assertThrows(VeloxException.class, task::advance);
     BaseVectorTests.assertEquals(rv, task.get());
+    // A parallel task finishes on its driver's thread, after this one took the last vector.
+    task.waitFor();
     Assert.assertEquals(ExportIterator.State.FINISHED, task.advance());
     Assert.assertThrows(VeloxException.class, task::get);
   }
