@@ -1080,6 +1080,33 @@ public abstract class QueryTest {
         .run();
   }
 
+  @Test
+  public void testTopNRowNumber() {
+    final File file = NATION_FILE.file();
+    final RowType outputType = NATION_FILE.schema();
+    final TableScanNode scanNode = newSampleTableScanNode("id-1", outputType);
+    final TopNRowNumberNode topNRowNumberNode =
+        new TopNRowNumberNode(
+            "id-2",
+            ImmutableList.of(scanNode),
+            TopNRowNumberNode.RankFunction.ROW_NUMBER,
+            ImmutableList.of(FieldAccessTypedExpr.create(new BigIntType(), "n_regionkey")),
+            ImmutableList.of(FieldAccessTypedExpr.create(new BigIntType(), "n_nationkey")),
+            ImmutableList.of(new SortOrder(false, true)),
+            "row_num",
+            2,
+            false);
+    final Query query = new Query(topNRowNumberNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
+    task.addSplit(scanNode.getId(), newSampleSplit(file));
+    task.noMoreSplits(scanNode.getId());
+    ExportIteratorTests.assertIterator(task)
+        .assertNumRowVectors(1)
+        .assertRowVectorToString(
+            0, ResourceTests.readResourceAsString("query-output/tpch-topn-row-number-1.tsv"))
+        .run();
+  }
+
   protected static TableWriteNode newSampleTableWriteNode(
       String id, RowType schema, File folder, String fileName, TableScanNode scanNode) {
     final ConnectorInsertTableHandle handle =

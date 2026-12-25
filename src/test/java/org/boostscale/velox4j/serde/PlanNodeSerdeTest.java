@@ -40,6 +40,7 @@ import org.boostscale.velox4j.plan.PlanNode;
 import org.boostscale.velox4j.plan.ProjectNode;
 import org.boostscale.velox4j.plan.TableWriteNode;
 import org.boostscale.velox4j.plan.TopNNode;
+import org.boostscale.velox4j.plan.TopNRowNumberNode;
 import org.boostscale.velox4j.plan.UnnestNode;
 import org.boostscale.velox4j.plan.ValuesNode;
 import org.boostscale.velox4j.plan.WindowNode;
@@ -261,6 +262,24 @@ public class PlanNodeSerdeTest {
             5,
             true);
     SerdeTests.testISerializableRoundTrip(topNNode);
+  }
+
+  @Test
+  public void testTopNRowNumberNode() {
+    final PlanNode scan =
+        SerdeTests.newSampleTableScanNode("id-1", SerdeTests.newSampleOutputType());
+    final TopNRowNumberNode topNRowNumberNode =
+        new TopNRowNumberNode(
+            "id-2",
+            ImmutableList.of(scan),
+            TopNRowNumberNode.RankFunction.RANK,
+            ImmutableList.of(FieldAccessTypedExpr.create(new IntegerType(), "foo1")),
+            ImmutableList.of(FieldAccessTypedExpr.create(new IntegerType(), "foo2")),
+            ImmutableList.of(new SortOrder(true, false)),
+            "rank",
+            5,
+            false);
+    SerdeTests.testISerializableRoundTrip(topNRowNumberNode);
   }
 
   @Test
