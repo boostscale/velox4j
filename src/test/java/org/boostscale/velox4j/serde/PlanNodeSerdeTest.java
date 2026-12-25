@@ -21,6 +21,7 @@ import org.boostscale.velox4j.aggregate.Aggregate;
 import org.boostscale.velox4j.aggregate.AggregateStep;
 import org.boostscale.velox4j.connector.CommitStrategy;
 import org.boostscale.velox4j.data.BaseVectorTests;
+import org.boostscale.velox4j.expression.CallTypedExpr;
 import org.boostscale.velox4j.expression.ConstantTypedExpr;
 import org.boostscale.velox4j.expression.FieldAccessTypedExpr;
 import org.boostscale.velox4j.join.JoinType;
@@ -36,6 +37,7 @@ import org.boostscale.velox4j.plan.HashJoinNode;
 import org.boostscale.velox4j.plan.LimitNode;
 import org.boostscale.velox4j.plan.LocalMergeNode;
 import org.boostscale.velox4j.plan.LocalPartitionNode;
+import org.boostscale.velox4j.plan.NestedLoopJoinNode;
 import org.boostscale.velox4j.plan.OrderByNode;
 import org.boostscale.velox4j.plan.PlanNode;
 import org.boostscale.velox4j.plan.ProjectNode;
@@ -263,6 +265,31 @@ public class PlanNodeSerdeTest {
             5,
             true);
     SerdeTests.testISerializableRoundTrip(topNNode);
+  }
+
+  @Test
+  public void testNestedLoopJoinNode() {
+    final PlanNode left =
+        SerdeTests.newSampleTableScanNode("id-1", SerdeTests.newSampleOutputType());
+    final PlanNode right =
+        SerdeTests.newSampleTableScanNode(
+            "id-2", new RowType(ImmutableList.of("bar1"), ImmutableList.of(new IntegerType())));
+    final RowType outputType =
+        new RowType(
+            ImmutableList.of("foo", "bar1"),
+            ImmutableList.of(new IntegerType(), new IntegerType()));
+    final CallTypedExpr condition =
+        new CallTypedExpr(
+            new BooleanType(),
+            ImmutableList.of(
+                FieldAccessTypedExpr.create(new IntegerType(), "foo"),
+                FieldAccessTypedExpr.create(new IntegerType(), "bar1")),
+            "lessthan");
+    SerdeTests.testISerializableRoundTrip(
+        new NestedLoopJoinNode("id-3", JoinType.LEFT, condition, left, right, outputType));
+    // A cross join has no condition.
+    SerdeTests.testISerializableRoundTrip(
+        new NestedLoopJoinNode("id-3", JoinType.INNER, null, left, right, outputType));
   }
 
   @Test
