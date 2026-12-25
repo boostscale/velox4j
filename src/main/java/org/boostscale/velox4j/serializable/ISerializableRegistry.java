@@ -35,6 +35,7 @@ import org.boostscale.velox4j.plan.HashJoinNode;
 import org.boostscale.velox4j.plan.LimitNode;
 import org.boostscale.velox4j.plan.LocalMergeNode;
 import org.boostscale.velox4j.plan.LocalPartitionNode;
+import org.boostscale.velox4j.plan.NestedLoopJoinNode;
 import org.boostscale.velox4j.plan.OrderByNode;
 import org.boostscale.velox4j.plan.ProjectNode;
 import org.boostscale.velox4j.plan.TableScanNode;
@@ -155,6 +156,7 @@ public final class ISerializableRegistry {
     NAME_REGISTRY.registerClass("ProjectNode", ProjectNode.class);
     NAME_REGISTRY.registerClass("FilterNode", FilterNode.class);
     NAME_REGISTRY.registerClass("HashJoinNode", HashJoinNode.class);
+    NAME_REGISTRY.registerClass("NestedLoopJoinNode", NestedLoopJoinNode.class);
     NAME_REGISTRY.registerClass("OrderByNode", OrderByNode.class);
     NAME_REGISTRY.registerClass("LimitNode", LimitNode.class);
     NAME_REGISTRY.registerClass("TableWriteNode", TableWriteNode.class);

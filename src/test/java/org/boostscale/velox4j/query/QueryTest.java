@@ -771,6 +771,40 @@ public abstract class QueryTest {
   }
 
   @Test
+  public void testNestedLoopJoin() {
+    final TableScanNode nationScanNode = newSampleTableScanNode("id-1", NATION_FILE.schema());
+    final TableScanNode regionScanNode = newSampleTableScanNode("id-2", REGION_FILE.schema());
+    // The rows of testHashJoin, by a condition instead of keys.
+    final NestedLoopJoinNode nestedLoopJoinNode =
+        new NestedLoopJoinNode(
+            "id-3",
+            JoinType.INNER,
+            new CallTypedExpr(
+                new BooleanType(),
+                ImmutableList.of(
+                    FieldAccessTypedExpr.create(new BigIntType(), "n_regionkey"),
+                    FieldAccessTypedExpr.create(new BigIntType(), "r_regionkey")),
+                "equalto"),
+            nationScanNode,
+            regionScanNode,
+            new RowType(
+                ImmutableList.of("n_nationkey", "n_name", "r_regionkey", "r_name"),
+                ImmutableList.of(
+                    new BigIntType(), new VarCharType(), new BigIntType(), new VarCharType())));
+    final Query query = new Query(nestedLoopJoinNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
+    task.addSplit(nationScanNode.getId(), newSampleSplit(NATION_FILE.file()));
+    task.addSplit(regionScanNode.getId(), newSampleSplit(REGION_FILE.file()));
+    task.noMoreSplits(nationScanNode.getId());
+    task.noMoreSplits(regionScanNode.getId());
+    ExportIteratorTests.assertIterator(task)
+        .assertNumRowVectors(1)
+        .assertRowVectorToString(
+            0, ResourceTests.readResourceAsString("query-output/tpch-join-1.tsv"))
+        .run();
+  }
+
+  @Test
   public void testHashJoinRightAnti() {
     final TableScanNode regionScanNode = newSampleTableScanNode("id-1", REGION_FILE.schema());
     final TableScanNode nationScanNode = newSampleTableScanNode("id-2", NATION_FILE.schema());
