@@ -85,7 +85,11 @@ FetchContent_Declare(
   PATCH_COMMAND
     ${CMAKE_COMMAND} -DSOURCE_DIR=<SOURCE_DIR> -DPATCH_DIR=${VELOX_PATCH_DIR}
     -P ${VELOX_PATCH_DIR}/apply.cmake)
+# Nothing outside libvelox.so replaces Velox's functions, so Velox calls them
+# directly rather than through the PLT, and GCC may inline them.
+string(APPEND CMAKE_CXX_FLAGS " -fno-semantic-interposition")
 FetchContent_MakeAvailable(velox)
+target_link_options(velox PRIVATE -Wl,-Bsymbolic-functions)
 
 # Import JniHelpers.
 set(JNI_HELPERS_REPO spotify/JniHelpers)
