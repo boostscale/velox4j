@@ -46,17 +46,23 @@ import org.boostscale.velox4j.test.ResourceTests;
 import org.boostscale.velox4j.test.SampleQueryTests;
 
 /**
- * Runs the query tests in PARALLEL execution mode with 4 drivers, and tests what is particular to
- * it: the drivers run on threads of the shared driver pool.
+ * Runs the query tests in PARALLEL execution mode with 4 drivers, at most {@link #maxThreads()} of
+ * them at once, and tests what is particular to it: the drivers run on threads of the shared driver
+ * pool.
  */
-public class ParallelQueryTest extends QueryTest {
+public abstract class ParallelQueryTest extends QueryTest {
+  /** Returns the query's velox4j.query.maxThreads. */
+  protected abstract int maxThreads();
+
   @Override
   protected Map<String, String> modeConfig() {
     return ImmutableMap.of(
         QueryConfig.EXECUTION_MODE.key(),
         QueryConfig.EXECUTION_MODE.format(QueryConfig.ExecutionMode.PARALLEL),
         QueryConfig.MAX_DRIVERS.key(),
-        QueryConfig.MAX_DRIVERS.format(numDrivers()));
+        QueryConfig.MAX_DRIVERS.format(numDrivers()),
+        QueryConfig.MAX_THREADS.key(),
+        QueryConfig.MAX_THREADS.format(maxThreads()));
   }
 
   @Override

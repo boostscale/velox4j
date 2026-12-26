@@ -70,9 +70,9 @@ import org.boostscale.velox4j.window.WindowType;
 import org.boostscale.velox4j.write.TableWriteTraits;
 
 /**
- * The query tests, which {@link SerialQueryTest} and {@link ParallelQueryTest} run in each
- * execution mode. A test builds the config of each query it executes with {@link #queryConfig},
- * which holds the entries of the mode.
+ * The query tests, which {@link SerialQueryTest} and the subclasses of {@link ParallelQueryTest}
+ * run in each execution mode. A test builds each query's config with {@link #queryConfig}, which
+ * holds the entries of the mode.
  */
 public abstract class QueryTest {
   private static final String HIVE_CONNECTOR_ID = "connector-hive";

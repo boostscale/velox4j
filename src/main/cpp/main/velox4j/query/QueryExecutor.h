@@ -20,6 +20,7 @@
 
 #include "velox4j/iterator/ExportIterator.h"
 #include "velox4j/memory/MemoryManager.h"
+#include "velox4j/query/ConcurrencyLimitingExecutor.h"
 #include "velox4j/query/DrainingExecutor.h"
 #include "velox4j/query/Query.h"
 
@@ -73,6 +74,10 @@ class QueryTask : public ExportIterator {
 
   MemoryManager* const memoryManager_;
   const std::shared_ptr<const Query> query_;
+  // Limits the threads of the driver pool that the task's work uses at once,
+  // and is null without velox4j.query.maxThreads. Declared before executor_, so
+  // it outlives executor_'s wait for the work it holds.
+  std::unique_ptr<ConcurrencyLimitingExecutor> limitingExecutor_;
   // Runs the task's work in PARALLEL mode, and is null in SERIAL mode. Declared
   // before cursor_, so it waits for the task's work after the cursor is gone.
   std::unique_ptr<DrainingExecutor> executor_;
