@@ -29,10 +29,11 @@ public class HugeIntValue extends Variant {
     this.value = value;
   }
 
+  // A string, as Velox writes and reads a 128-bit integer: Velox's JSON numbers have only 64 bits.
   @JsonInclude(JsonInclude.Include.ALWAYS)
   @JsonGetter("value")
-  public BigInteger getValue() {
-    return value;
+  public String getValue() {
+    return value == null ? null : value.toString();
   }
 
   @Override
