@@ -28,7 +28,7 @@ key = "velox4j.query.maxThreads"
 type = "int32"
 default = 0
 check = { gte = 0 }
-doc = "In PARALLEL execution mode, the most drivers of the query that run at once, on threads of the pool that velox4j.global.driverThreads sizes; the others wait for a turn. 0: no limit but the pool's."
+doc = "In PARALLEL execution mode, the most drivers of the query that run at once, on threads of the pool that velox4j.global.driverThreads sizes; the others wait for a running one to end. 0: no limit but the pool's."
 
 [[knob]]
 key = "velox4j.query.spillDirectory"

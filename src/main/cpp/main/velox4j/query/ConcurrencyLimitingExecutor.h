@@ -20,12 +20,13 @@
 namespace velox4j {
 // An executor that runs its work on a parent executor, at most a given number
 // of functions at once; the others wait, in the order they were added, for a
-// running one to end. A function holds its turn until it is destroyed, whether
-// the parent ran it or dropped it, so a dropped one doesn't keep its turn.
-class TurnLimitingExecutor final : public folly::Executor {
+// running one to end. A function counts as running from when it is given to
+// the parent until it is destroyed, whether the parent ran it or dropped it, so
+// a dropped one doesn't count forever.
+class ConcurrencyLimitingExecutor final : public folly::Executor {
  public:
-  // Runs the functions on `parent`, at most `maxTurns` at once.
-  TurnLimitingExecutor(folly::Executor* parent, int32_t maxTurns);
+  // Runs the functions on `parent`, at most `maxConcurrency` at once.
+  ConcurrencyLimitingExecutor(folly::Executor* parent, int32_t maxConcurrency);
 
   void add(folly::Func func) override;
 
@@ -35,7 +36,7 @@ class TurnLimitingExecutor final : public folly::Executor {
 
  private:
   struct State;
-  class Turn;
+  class Running;
 
   const std::shared_ptr<State> state_;
 };

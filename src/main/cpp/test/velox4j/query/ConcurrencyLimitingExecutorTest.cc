@@ -11,7 +11,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "velox4j/query/TurnLimitingExecutor.h"
+#include "velox4j/query/ConcurrencyLimitingExecutor.h"
 #include <folly/executors/CPUThreadPoolExecutor.h>
 #include <gtest/gtest.h>
 #include <atomic>
@@ -54,9 +54,9 @@ void waitFor(const std::atomic<int>& count, int expected) {
 }
 } // namespace
 
-TEST(TurnLimitingExecutorTest, runsAtMostMaxTurnsAtOnce) {
+TEST(ConcurrencyLimitingExecutorTest, runsAtMostMaxConcurrencyAtOnce) {
   folly::CPUThreadPoolExecutor parent(4);
-  TurnLimitingExecutor executor(&parent, 2);
+  ConcurrencyLimitingExecutor executor(&parent, 2);
   std::atomic<int> running{0};
   std::atomic<int> mostRunning{0};
   std::atomic<int> ran{0};
@@ -76,9 +76,9 @@ TEST(TurnLimitingExecutorTest, runsAtMostMaxTurnsAtOnce) {
   ASSERT_EQ(mostRunning, 2);
 }
 
-TEST(TurnLimitingExecutorTest, runsWaitingFunctionsInTheOrderAdded) {
+TEST(ConcurrencyLimitingExecutorTest, runsWaitingFunctionsInTheOrderAdded) {
   folly::CPUThreadPoolExecutor parent(4);
-  TurnLimitingExecutor executor(&parent, 1);
+  ConcurrencyLimitingExecutor executor(&parent, 1);
   std::mutex mutex;
   std::vector<int> order;
   std::atomic<int> ran{0};
@@ -96,11 +96,11 @@ TEST(TurnLimitingExecutorTest, runsWaitingFunctionsInTheOrderAdded) {
   ASSERT_EQ(order, (std::vector<int>{0, 1, 2, 3, 4}));
 }
 
-TEST(TurnLimitingExecutorTest, freesTheTurnOfDroppedWork) {
-  // Otherwise the second function would wait for the turn until the executor
-  // is destroyed.
+TEST(ConcurrencyLimitingExecutorTest, endsDroppedWork) {
+  // Otherwise the dropped first function would count as running forever, and
+  // the second would wait until the executor is destroyed.
   DroppingExecutor parent;
-  TurnLimitingExecutor executor(&parent, 1);
+  ConcurrencyLimitingExecutor executor(&parent, 1);
   auto destroyed = std::make_shared<std::atomic<int>>(0);
   std::atomic<bool> ran{false};
   executor.add([&ran, capture = CountsDestruction(destroyed)] { ran = true; });

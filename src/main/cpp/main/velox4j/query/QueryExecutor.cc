@@ -58,7 +58,7 @@ QueryTask::QueryTask(
     folly::Executor* drivers = globals().driverExecutor;
     if (maxThreads > 0) {
       limitingExecutor_ =
-          std::make_unique<TurnLimitingExecutor>(drivers, maxThreads);
+          std::make_unique<ConcurrencyLimitingExecutor>(drivers, maxThreads);
       drivers = limitingExecutor_.get();
     }
     executor_ = std::make_unique<DrainingExecutor>(drivers);

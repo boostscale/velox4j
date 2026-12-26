@@ -33,12 +33,12 @@ target_link_libraries(
   velox4j_draining_executor_test velox4j_test)
 add_test(velox4j_draining_executor_test velox4j_draining_executor_test)
 
-add_executable(velox4j_turn_limiting_executor_test
-               ${TEST_OBJECT_FILES} velox4j/query/TurnLimitingExecutorTest.cc)
+add_executable(velox4j_concurrency_limiting_executor_test
+               ${TEST_OBJECT_FILES} velox4j/query/ConcurrencyLimitingExecutorTest.cc)
 target_link_libraries(
-  velox4j_turn_limiting_executor_test velox4j_test)
-add_test(velox4j_turn_limiting_executor_test
-         velox4j_turn_limiting_executor_test)
+  velox4j_concurrency_limiting_executor_test velox4j_test)
+add_test(velox4j_concurrency_limiting_executor_test
+         velox4j_concurrency_limiting_executor_test)
 
 add_executable(velox4j_blocking_queue_test
                ${TEST_OBJECT_FILES} velox4j/iterator/BlockingQueueTest.cc)

@@ -11,7 +11,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "velox4j/query/TurnLimitingExecutor.h"
+#include "velox4j/query/ConcurrencyLimitingExecutor.h"
 #include <velox/common/base/Exceptions.h>
 #include <deque>
 #include <mutex>
@@ -19,73 +19,75 @@
 #include <utility>
 
 namespace velox4j {
-struct TurnLimitingExecutor::State {
-  State(folly::Executor* parent, int32_t maxTurns)
-      : parent(parent), maxTurns(maxTurns) {}
+struct ConcurrencyLimitingExecutor::State {
+  State(folly::Executor* parent, int32_t maxConcurrency)
+      : parent(parent), maxConcurrency(maxConcurrency) {}
 
   folly::Executor* const parent;
-  const int32_t maxTurns;
+  const int32_t maxConcurrency;
 
   std::mutex mutex;
-  // The functions that hold a turn: those the parent runs or will run.
-  int32_t turns{0};
-  // The functions that wait for a turn, in the order they were added, with
-  // their priority if they have one.
+  // The functions given to the parent, which it runs or will run.
+  int32_t running{0};
+  // The functions that wait to run, in the order they were added, with their
+  // priority if they have one.
   std::deque<std::pair<folly::Func, std::optional<int8_t>>> waiting;
 
-  // Runs `func` on the parent now if a turn is free, else once one is.
+  // Gives `func` to the parent now if fewer than maxConcurrency run, else
+  // once one ends.
   static void submit(
       const std::shared_ptr<State>& state,
       folly::Func func,
       std::optional<int8_t> priority) {
     {
       std::lock_guard<std::mutex> lock(state->mutex);
-      if (state->turns == state->maxTurns) {
+      if (state->running == state->maxConcurrency) {
         state->waiting.emplace_back(std::move(func), priority);
         return;
       }
-      ++state->turns;
+      ++state->running;
     }
-    dispatch(state, std::move(func), priority);
+    start(state, std::move(func), priority);
   }
 
-  // Adds `func`, which holds a turn, to the parent.
-  static void dispatch(
+  // Gives `func`, which counts as running, to the parent.
+  static void start(
       const std::shared_ptr<State>& state,
       folly::Func func,
       std::optional<int8_t> priority);
 
-  // Gives the turn of a function that ended to the function that has waited
-  // longest, or frees it.
-  static void passTurn(const std::shared_ptr<State>& state) {
+  // Starts the function that has waited longest in place of one that ended,
+  // or, if none waits, counts one fewer running.
+  static void end(const std::shared_ptr<State>& state) {
     std::pair<folly::Func, std::optional<int8_t>> next;
     {
       std::lock_guard<std::mutex> lock(state->mutex);
       if (state->waiting.empty()) {
-        --state->turns;
+        --state->running;
         return;
       }
       next = std::move(state->waiting.front());
       state->waiting.pop_front();
     }
-    dispatch(state, std::move(next.first), next.second);
+    start(state, std::move(next.first), next.second);
   }
 };
 
-// A function on the parent, which holds a turn until it is destroyed.
-class TurnLimitingExecutor::Turn {
+// A function given to the parent, which counts as running until it is
+// destroyed.
+class ConcurrencyLimitingExecutor::Running {
  public:
-  Turn(std::shared_ptr<State> state, folly::Func func)
+  Running(std::shared_ptr<State> state, folly::Func func)
       : state_(std::move(state)), func_(std::move(func)) {}
 
-  Turn(Turn&& other) noexcept = default;
+  Running(Running&& other) noexcept = default;
 
-  ~Turn() {
+  ~Running() {
     if (state_ != nullptr) {
       // Destroys the function first, so its captures are gone when the next
       // function starts.
       func_ = nullptr;
-      State::passTurn(state_);
+      State::end(state_);
     }
   }
 
@@ -99,35 +101,37 @@ class TurnLimitingExecutor::Turn {
   folly::Func func_;
 };
 
-void TurnLimitingExecutor::State::dispatch(
+void ConcurrencyLimitingExecutor::State::start(
     const std::shared_ptr<State>& state,
     folly::Func func,
     std::optional<int8_t> priority) {
-  Turn turn(state, std::move(func));
+  Running running(state, std::move(func));
   if (priority.has_value()) {
-    state->parent->addWithPriority(std::move(turn), priority.value());
+    state->parent->addWithPriority(std::move(running), priority.value());
   } else {
-    state->parent->add(std::move(turn));
+    state->parent->add(std::move(running));
   }
 }
 
-TurnLimitingExecutor::TurnLimitingExecutor(
+ConcurrencyLimitingExecutor::ConcurrencyLimitingExecutor(
     folly::Executor* parent,
-    int32_t maxTurns)
-    : state_(std::make_shared<State>(parent, maxTurns)) {
+    int32_t maxConcurrency)
+    : state_(std::make_shared<State>(parent, maxConcurrency)) {
   VELOX_CHECK_NOT_NULL(parent);
-  VELOX_CHECK_GE(maxTurns, 1);
+  VELOX_CHECK_GE(maxConcurrency, 1);
 }
 
-void TurnLimitingExecutor::add(folly::Func func) {
+void ConcurrencyLimitingExecutor::add(folly::Func func) {
   State::submit(state_, std::move(func), std::nullopt);
 }
 
-void TurnLimitingExecutor::addWithPriority(folly::Func func, int8_t priority) {
+void ConcurrencyLimitingExecutor::addWithPriority(
+    folly::Func func,
+    int8_t priority) {
   State::submit(state_, std::move(func), priority);
 }
 
-uint8_t TurnLimitingExecutor::getNumPriorities() const {
+uint8_t ConcurrencyLimitingExecutor::getNumPriorities() const {
   return state_->parent->getNumPriorities();
 }
 } // namespace velox4j
