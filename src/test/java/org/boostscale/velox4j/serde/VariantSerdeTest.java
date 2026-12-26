@@ -21,7 +21,6 @@ import org.junit.Assert;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
-import org.boostscale.velox4j.exception.VeloxException;
 import org.boostscale.velox4j.test.Velox4jTests;
 import org.boostscale.velox4j.variant.*;
 
@@ -76,11 +75,12 @@ public class VariantSerdeTest {
     SerdeTests.testVariantRoundTrip(new HugeIntValue(BigInteger.valueOf(0)));
     SerdeTests.testVariantRoundTrip(new HugeIntValue(null));
     final BigInteger int64Max = BigInteger.valueOf(Long.MAX_VALUE);
-    final BigInteger plusOne = int64Max.add(BigInteger.valueOf(1));
+    final BigInteger int64Min = BigInteger.valueOf(Long.MIN_VALUE);
     SerdeTests.testVariantRoundTrip(new HugeIntValue(int64Max));
-    // FIXME this doesn't work
-    Assert.assertThrows(
-        VeloxException.class, () -> SerdeTests.testVariantRoundTrip(new HugeIntValue(plusOne)));
+    SerdeTests.testVariantRoundTrip(new HugeIntValue(int64Max.add(BigInteger.ONE)));
+    SerdeTests.testVariantRoundTrip(new HugeIntValue(int64Min.subtract(BigInteger.ONE)));
+    SerdeTests.testVariantRoundTrip(
+        new HugeIntValue(new BigInteger("99999999999999999999999999999999999999")));
   }
 
   @Test
