@@ -52,9 +52,16 @@ QueryTask::QueryTask(
   const bool parallel = knobs.get(query_config::EXECUTION_MODE) ==
       query_config::ExecutionMode::PARALLEL;
   const int32_t maxDrivers = knobs.get(query_config::MAX_DRIVERS);
+  const int32_t maxThreads = knobs.get(query_config::MAX_THREADS);
 
   if (parallel) {
-    executor_ = std::make_unique<DrainingExecutor>(globals().driverExecutor);
+    folly::Executor* drivers = globals().driverExecutor;
+    if (maxThreads > 0) {
+      limitingExecutor_ =
+          std::make_unique<TurnLimitingExecutor>(drivers, maxThreads);
+      drivers = limitingExecutor_.get();
+    }
+    executor_ = std::make_unique<DrainingExecutor>(drivers);
   }
 
   if (auto* spill = globals().spillExecutor) {
