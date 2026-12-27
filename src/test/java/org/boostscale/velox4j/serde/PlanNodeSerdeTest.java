@@ -163,6 +163,19 @@ public class PlanNodeSerdeTest {
   }
 
   @Test
+  public void testDeeplyNestedNodes() {
+    PlanNode node = SerdeTests.newSampleTableScanNode("id-0", SerdeTests.newSampleOutputType());
+    for (int i = 1; i <= 200; i++) {
+      node =
+          new FilterNode(
+              "id-" + i,
+              ImmutableList.of(node),
+              ConstantTypedExpr.create(new BooleanType(), new BooleanValue(true)));
+    }
+    SerdeTests.testISerializableRoundTrip(node);
+  }
+
+  @Test
   public void testHashJoinNode() {
     final PlanNode scan1 =
         SerdeTests.newSampleTableScanNode(
