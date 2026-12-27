@@ -389,9 +389,8 @@ class CteScan : public exec::SourceOperator {
   }
 
   bool reclaimableBytes(uint64_t& reclaimableBytes) const override {
-    reclaimableBytes = canReclaim() && bridge_ != nullptr
-        ? bridge_->inMemoryBytes()
-        : 0;
+    reclaimableBytes =
+        canReclaim() && bridge_ != nullptr ? bridge_->inMemoryBytes() : 0;
     return canReclaim();
   }
 
