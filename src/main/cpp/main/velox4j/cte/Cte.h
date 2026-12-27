@@ -30,6 +30,9 @@ namespace velox4j {
 ///            -- CteScan[cte]
 ///            -- CteScan[cte]
 ///         -- Aggregation        definition, computed once
+///
+/// If spilling is enabled, a memory reclaim writes the rows in memory to spill
+/// files, which the readers then read.
 class CteNode : public facebook::velox::core::PlanNode {
  public:
   /// Fails if the definition reads this CTE, or if a CteScanNode of this CTE in

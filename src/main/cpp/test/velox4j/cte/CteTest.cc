@@ -15,6 +15,10 @@
 #include "velox4j/cte/Cte.h"
 #include <gtest/gtest.h>
 #include <velox/common/base/tests/GTestUtils.h>
+#include <velox/common/testutil/TempDirectoryPath.h>
+#include <velox/exec/MemoryReclaimer.h>
+#include <velox/exec/PlanNodeStats.h>
+#include <velox/exec/Task.h>
 #include <velox/exec/tests/utils/AssertQueryBuilder.h>
 #include <velox/exec/tests/utils/PlanBuilder.h>
 #include <velox/vector/tests/utils/VectorTestBase.h>
@@ -60,6 +64,82 @@ TEST_F(CteTest, readsEveryRowOncePerReader) {
   std::vector<RowVectorPtr> expected = batches;
   expected.insert(expected.end(), batches.begin(), batches.end());
   AssertQueryBuilder(plan).maxDrivers(4).assertResults(expected);
+}
+
+TEST_F(CteTest, spillsWhileReading) {
+  // About 250 MB of rows, so 4 segments. The task runs in serial mode, so
+  // after its first output no driver runs, and a reclaim spills the segments
+  // that no reader has taken yet.
+  std::vector<RowVectorPtr> batches;
+  for (int32_t i = 0; i < 250; ++i) {
+    batches.push_back(makeRowVector({
+        makeFlatVector<int64_t>(
+            1'000, [i](vector_size_t row) { return i * 1'000 + row; }),
+        makeFlatVector<std::string>(
+            1'000,
+            [](vector_size_t /* row */) { return std::string(1'000, 'x'); }),
+    }));
+  }
+  const auto rowType = asRowType(batches[0]->type());
+  auto idGenerator = std::make_shared<core::PlanNodeIdGenerator>();
+  const auto definition = PlanBuilder(idGenerator).values(batches).planNode();
+  const auto body =
+      PlanBuilder(idGenerator)
+          .localPartition(
+              {},
+              {std::make_shared<CteScanNode>("scan1", "cte", rowType),
+               std::make_shared<CteScanNode>("scan2", "cte", rowType)})
+          .project({"c0"})
+          .planNode();
+  const auto plan = std::make_shared<CteNode>("cte", body, definition);
+
+  const auto spillDirectory = common::testutil::TempDirectoryPath::create();
+  auto queryCtx = core::QueryCtx::create(
+      nullptr,
+      core::QueryConfig{{{core::QueryConfig::kSpillEnabled, "true"}}},
+      {},
+      nullptr,
+      memory::memoryManager()->addRootPool(
+          "spillsWhileReading",
+          memory::kMaxMemory,
+          exec::MemoryReclaimer::create()));
+  auto task = exec::Task::create(
+      "spillsWhileReading",
+      core::PlanFragment{plan},
+      0,
+      std::move(queryCtx),
+      exec::Task::ExecutionMode::kSerial,
+      exec::Consumer{},
+      0,
+      common::SpillDiskOptions{spillDirectory->getPath()});
+
+  std::vector<RowVectorPtr> results{task->next()};
+  memory::MemoryReclaimer::Stats stats;
+  task->pool()->reclaim(0, 1'000, stats);
+  while (auto batch = task->next()) {
+    results.push_back(std::move(batch));
+  }
+
+  // Each value of c0 once per reader.
+  std::vector<int64_t> values;
+  for (const auto& result : results) {
+    const auto* c0 = result->childAt(0)->as<SimpleVector<int64_t>>();
+    for (vector_size_t row = 0; row < result->size(); ++row) {
+      values.push_back(c0->valueAt(row));
+    }
+  }
+  std::sort(values.begin(), values.end());
+  std::vector<int64_t> expected;
+  for (int64_t value = 0; value < 250'000; ++value) {
+    expected.push_back(value);
+    expected.push_back(value);
+  }
+  ASSERT_EQ(values.size(), expected.size());
+  ASSERT_TRUE(values == expected);
+  const auto planStats = exec::toPlanStats(task->taskStats());
+  ASSERT_GT(
+      planStats.at("scan1").spilledBytes + planStats.at("scan2").spilledBytes,
+      0);
 }
 
 TEST_F(CteTest, rejectsDefinitionThatReadsItself) {
