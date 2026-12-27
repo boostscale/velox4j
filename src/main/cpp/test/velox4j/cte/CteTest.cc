@@ -15,6 +15,7 @@
 #include "velox4j/cte/Cte.h"
 #include <gtest/gtest.h>
 #include <velox/common/base/tests/GTestUtils.h>
+#include <velox/common/memory/MemoryArbitrator.h>
 #include <velox/common/testutil/TempDirectoryPath.h>
 #include <velox/exec/MemoryReclaimer.h>
 #include <velox/exec/PlanNodeStats.h>
@@ -114,8 +115,11 @@ TEST_F(CteTest, spillsWhileReading) {
       common::SpillDiskOptions{spillDirectory->getPath()});
 
   std::vector<RowVectorPtr> results{task->next()};
-  memory::MemoryReclaimer::Stats stats;
-  task->pool()->reclaim(0, 1'000, stats);
+  {
+    memory::ScopedMemoryArbitrationContext arbitration{};
+    memory::MemoryReclaimer::Stats stats;
+    task->pool()->reclaim(0, 1'000, stats);
+  }
   while (auto batch = task->next()) {
     results.push_back(std::move(batch));
   }

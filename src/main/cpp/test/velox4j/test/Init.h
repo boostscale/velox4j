@@ -13,6 +13,8 @@
  */
 #pragma once
 
+#include <folly/Singleton.h>
+
 #include "velox4j/config/GlobalConfig.h"
 #include "velox4j/init/Init.h"
 
@@ -23,6 +25,11 @@ inline void testingEnsureInitializedForSpark() {
       std::vector<std::pair<std::string, std::string>>{
           {global_config::PRESET.key(),
            global_config::PRESET.format(global_config::Preset::SPARK)}});
-  std::call_once(flag, [&]() { initialize(conf); });
+  std::call_once(flag, [&]() {
+    // Lets folly create its singletons, as folly::init() does in Velox's own
+    // tests. Otherwise a query that waits with a timeout aborts the process.
+    folly::SingletonVault::singleton()->registrationComplete();
+    initialize(conf);
+  });
 }
 } // namespace velox4j
