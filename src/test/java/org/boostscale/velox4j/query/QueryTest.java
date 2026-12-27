@@ -1177,6 +1177,29 @@ public abstract class QueryTest {
   }
 
   @Test
+  public void testDeepPlan() {
+    // 200 filters that keep every row, so 400 levels of JSON.
+    final TableScanNode scanNode = newSampleTableScanNode("id-0", NATION_FILE.schema());
+    PlanNode node = scanNode;
+    for (int i = 1; i <= 200; i++) {
+      node =
+          new FilterNode(
+              "id-" + i,
+              ImmutableList.of(node),
+              ConstantTypedExpr.create(new BooleanType(), new BooleanValue(true)));
+    }
+    final QueryTask task =
+        session.queryOps().execute(new Query(node, queryConfig(), ConnectorConfig.empty()));
+    task.addSplit(scanNode.getId(), newSampleSplit(NATION_FILE.file()));
+    task.noMoreSplits(scanNode.getId());
+    ExportIteratorTests.assertIterator(task)
+        .assertNumRowVectors(1)
+        .assertRowVectorToString(
+            0, ResourceTests.readResourceAsString("query-output/tpch-table-scan-nation.tsv"))
+        .run();
+  }
+
+  @Test
   public void testCteReadByBothSidesOfJoin() {
     // The join's probe waits for its build, and both read the CTE, as TPC-DS Q4 reads year_total.
     final RowType nationType = NATION_FILE.schema();

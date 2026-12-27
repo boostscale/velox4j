@@ -44,6 +44,15 @@ using namespace facebook::velox;
 namespace {
 const char* kClassName = "org/boostscale/velox4j/jni/JniWrapper";
 
+// Parses the JSON of a plan or an expression, which nests as deep as its tree.
+// Allows the 1000 levels that Jackson writes, because folly allows only 100 by
+// default, which a plan of about 50 nested nodes exceeds.
+folly::dynamic parseTree(const std::string& json) {
+  folly::json::serialization_opts options;
+  options.recursion_limit = 1000;
+  return folly::parseJson(json, options);
+}
+
 void initialize0(JNIEnv* env, jclass clazz, jstring globalConfJson) {
   JNI_METHOD_START
   spotify::jni::JavaString jGlobalConfJson{env, globalConfJson};
@@ -102,7 +111,7 @@ jlong createEvaluator(JNIEnv* env, jobject javaThis, jstring evalJson) {
   spotify::jni::JavaString jExprJson{env, evalJson};
   auto evaluationSerdePool = session->memoryManager()->getVeloxPool(
       "Evaluation Serde Memory Pool", memory::MemoryPool::Kind::kLeaf);
-  auto exprDynamic = folly::parseJson(jExprJson.get());
+  auto exprDynamic = parseTree(jExprJson.get());
   auto evaluation =
       ISerializable::deserialize<Evaluation>(exprDynamic, evaluationSerdePool);
   auto evaluator =
@@ -135,7 +144,7 @@ jlong createQueryExecutor(JNIEnv* env, jobject javaThis, jstring queryJson) {
   auto querySerdePool = session->memoryManager()->getVeloxPool(
       fmt::format("Query Serde Memory Pool"), memory::MemoryPool::Kind::kLeaf);
   // Keep the pool alive until the task is finished.
-  auto queryDynamic = folly::parseJson(jQueryJson.get());
+  auto queryDynamic = parseTree(jQueryJson.get());
   auto query = ISerializable::deserialize<Query>(queryDynamic, querySerdePool);
   auto exec = std::make_shared<QueryExecutor>(session->memoryManager(), query);
   return sessionOf(env, javaThis)->objectStore()->save(exec);
