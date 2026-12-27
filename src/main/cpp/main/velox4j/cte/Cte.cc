@@ -74,7 +74,9 @@ class CteBridge : public exec::JoinBridge {
   }
 
   void append(RowVectorPtr batch) {
-    const uint64_t bytes = batch->retainedSize();
+    // Not retainedSize(), because the batches of an exchange are slices of one
+    // vector, and each would count all of it.
+    const uint64_t bytes = batch->estimateFlatSize();
     std::lock_guard<std::mutex> l(mutex_);
     VELOX_CHECK(!complete_);
     parts_.push_back(Part{std::move(batch), bytes, {}});
