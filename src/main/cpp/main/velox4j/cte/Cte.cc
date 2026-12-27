@@ -40,10 +40,11 @@ void forEachNode(
 }
 
 // Holds the rows of a CTE's definition, from the writers until every reader
-// has taken them. The rows are in segments of about kSegmentBytes, each in
-// memory or, once spilled, in spill files. A reader takes a whole segment at a
-// time, so one driver reads each spill file. A segment is freed once every
-// reader has taken it or closed.
+// has taken them. The rows are in parts: a batch in memory, or, once spilled,
+// the files of about kSpilledPartBytes of consecutive batches. The drivers of a
+// reader each take one part at a time, so they share the batches, and one
+// driver reads each spill file. A part is freed once every reader has taken it
+// or closed.
 //
 // It extends JoinBridge, though no join is involved, because that is the only
 // state a plugin can share between a task's pipelines: the task creates one per
@@ -57,10 +58,10 @@ void forEachNode(
 // reclaim, while the task is paused, so no other thread holds 'mutex_'.
 class CteBridge : public exec::JoinBridge {
  public:
-  // A part of the rows: batches in memory, or the files they were spilled to.
-  struct Segment {
-    std::vector<RowVectorPtr> batches;
-    // The bytes of 'batches'.
+  // A part of the rows: a batch in memory, or the files of spilled batches.
+  struct Part {
+    RowVectorPtr batch;
+    // The bytes of 'batch'.
     uint64_t bytes{0};
     exec::SpillFiles files;
   };
@@ -76,12 +77,7 @@ class CteBridge : public exec::JoinBridge {
     const uint64_t bytes = batch->retainedSize();
     std::lock_guard<std::mutex> l(mutex_);
     VELOX_CHECK(!complete_);
-    if (segments_.empty() || !segments_.back().files.empty() ||
-        segments_.back().bytes >= kSegmentBytes) {
-      segments_.emplace_back();
-    }
-    segments_.back().batches.push_back(std::move(batch));
-    segments_.back().bytes += bytes;
+    parts_.push_back(Part{std::move(batch), bytes, {}});
     inMemoryBytes_ += bytes;
   }
 
@@ -110,84 +106,116 @@ class CteBridge : public exec::JoinBridge {
     return false;
   }
 
-  // Returns the next segment for the drivers of reader 'readerId', or
-  // std::nullopt after the last. Each segment goes to one driver of each
-  // reader.
-  std::optional<Segment> take(const core::PlanNodeId& readerId) {
+  // Returns the next part for the drivers of reader 'readerId', or std::nullopt
+  // after the last. Each part goes to one driver of each reader.
+  std::optional<Part> take(const core::PlanNodeId& readerId) {
     std::lock_guard<std::mutex> l(mutex_);
     VELOX_CHECK(complete_);
     auto& reader = this->reader(readerId);
-    if (reader.position == numFreed_ + segments_.size()) {
+    if (reader.position == numFreed_ + parts_.size()) {
       return std::nullopt;
     }
-    auto segment = segments_[reader.position++ - numFreed_];
+    auto part = parts_[reader.position++ - numFreed_];
     freeTaken();
-    return segment;
+    return part;
   }
 
   // Closes reader 'readerId' when the last of its 'numDrivers' drivers closes,
-  // so that the segments it has not taken can be freed.
+  // so that the parts it has not taken can be freed.
   void close(const core::PlanNodeId& readerId, int32_t numDrivers) {
     std::lock_guard<std::mutex> l(mutex_);
-    auto& reader = this->reader(readerId);
-    if (++reader.numClosedDrivers == numDrivers) {
-      reader.closed = true;
+    if (++reader(readerId).numClosedDrivers == numDrivers) {
+      readers_.erase(readerId);
       freeTaken();
     }
   }
 
-  // Returns the bytes of the segments in memory.
+  // Returns the bytes of the batches in memory.
   uint64_t inMemoryBytes() const {
     return inMemoryBytes_;
   }
 
-  // Writes the segments in memory to spill files under 'config', and frees
-  // their batches. Allocates from 'pool' and records the spill in 'stats'.
-  // Must run in a reclaim.
+  // Writes the batches in memory to spill files under 'config', and frees them.
+  // Allocates from 'pool' and records the spill in 'stats'. Must run in a
+  // reclaim.
+  //
+  // A spilled part ends where a reader's next part starts, so that no reader
+  // has taken only some of its batches:
+  //
+  //   parts          b0 b1 b2 b3 b4        reader 1 is at b1, reader 2 at b3
+  //   after spill    [b0] [b1 b2] [b3 b4]  reader 1 is at 1, reader 2 at 2
   void spill(
       const common::SpillConfig& config,
       memory::MemoryPool* pool,
       exec::SpillStats* stats) {
     std::lock_guard<std::mutex> l(mutex_);
-    for (auto& segment : segments_) {
-      if (segment.batches.empty()) {
+    std::deque<Part> spilled;
+    folly::F14FastMap<core::PlanNodeId, size_t> positions;
+    std::unique_ptr<exec::SpillWriter> writer;
+    uint64_t writerBytes{0};
+    const auto finishPart = [&]() {
+      if (writer != nullptr) {
+        spilled.push_back(Part{nullptr, 0, writer->finish()});
+        writer = nullptr;
+        writerBytes = 0;
+      }
+    };
+    for (size_t i = 0; i <= parts_.size(); ++i) {
+      for (const auto& [id, reader] : readers_) {
+        if (reader.position == numFreed_ + i) {
+          finishPart();
+          positions[id] = spilled.size();
+        }
+      }
+      if (i == parts_.size() || parts_[i].batch == nullptr) {
+        finishPart();
+        if (i < parts_.size()) {
+          spilled.push_back(parts_[i]);
+        }
         continue;
       }
-      exec::SpillWriter writer(
-          asRowType(segment.batches[0]->type()),
-          {},
-          config.compressionKind,
-          fmt::format(
-              "{}/{}-cte-{}",
-              config.getSpillDirPathCb(),
-              config.fileNamePrefix,
-              numSpilledSegments_++),
-          config.maxFileSize,
-          config.writeBufferSize,
-          config.fileCreateConfig,
-          config.updateAndCheckSpillLimitCb,
-          pool,
-          stats);
-      for (const auto& batch : segment.batches) {
-        IndexRange range{0, batch->size()};
-        writer.write(batch, folly::Range<IndexRange*>(&range, 1));
+      const auto& batch = parts_[i].batch;
+      if (writer == nullptr) {
+        writer = std::make_unique<exec::SpillWriter>(
+            asRowType(batch->type()),
+            std::vector<exec::SpillSortKey>{},
+            config.compressionKind,
+            fmt::format(
+                "{}/{}-cte-{}",
+                config.getSpillDirPathCb(),
+                config.fileNamePrefix,
+                numSpilledParts_++),
+            config.maxFileSize,
+            config.writeBufferSize,
+            config.fileCreateConfig,
+            config.updateAndCheckSpillLimitCb,
+            pool,
+            stats);
       }
-      segment.files = writer.finish();
-      segment.batches.clear();
-      stats->spilledInputBytes += segment.bytes;
-      inMemoryBytes_ -= segment.bytes;
-      segment.bytes = 0;
+      IndexRange range{0, batch->size()};
+      writer->write(batch, folly::Range<IndexRange*>(&range, 1));
+      writerBytes += parts_[i].bytes;
+      if (writerBytes >= kSpilledPartBytes) {
+        finishPart();
+      }
     }
+    // Only now, so that the bridge stays as it was if a write fails.
+    parts_ = std::move(spilled);
+    numFreed_ = 0;
+    for (auto& [id, reader] : readers_) {
+      reader.position = positions.at(id);
+    }
+    stats->spilledInputBytes += inMemoryBytes_;
+    inMemoryBytes_ = 0;
   }
 
  private:
-  static constexpr uint64_t kSegmentBytes{64 << 20};
+  static constexpr uint64_t kSpilledPartBytes{64 << 20};
 
   struct Reader {
-    // The index of the next segment this reader takes, counting freed ones.
+    // The index of the next part this reader takes, counting freed ones.
     size_t position{0};
     int32_t numClosedDrivers{0};
-    bool closed{false};
   };
 
   Reader& reader(const core::PlanNodeId& readerId) {
@@ -196,26 +224,25 @@ class CteBridge : public exec::JoinBridge {
     return it->second;
   }
 
-  // Frees the segments that every reader not closed has taken.
+  // Frees the parts that every reader has taken.
   void freeTaken() {
-    size_t end = numFreed_ + segments_.size();
+    size_t end = numFreed_ + parts_.size();
     for (const auto& [id, reader] : readers_) {
-      if (!reader.closed) {
-        end = std::min(end, reader.position);
-      }
+      end = std::min(end, reader.position);
     }
     for (; numFreed_ < end; ++numFreed_) {
-      inMemoryBytes_ -= segments_.front().bytes;
-      segments_.pop_front();
+      inMemoryBytes_ -= parts_.front().bytes;
+      parts_.pop_front();
     }
   }
 
-  std::deque<Segment> segments_;
-  // The number of segments freed from the front of 'segments_'.
+  std::deque<Part> parts_;
+  // The number of parts freed from the front of 'parts_'.
   size_t numFreed_{0};
   std::atomic<uint64_t> inMemoryBytes_{0};
-  size_t numSpilledSegments_{0};
+  size_t numSpilledParts_{0};
   bool complete_{false};
+  // The readers that have not closed.
   folly::F14FastMap<core::PlanNodeId, Reader> readers_;
 };
 
@@ -363,20 +390,20 @@ class CteScan : public exec::SourceOperator {
           return withOutputType(batch);
         }
         file_ = nullptr;
-      } else if (nextFile_ < segment_.files.size()) {
+      } else if (nextFile_ < files_.size()) {
         VELOX_CHECK(canSpill());
         file_ = exec::SpillReadFile::create(
-            segment_.files[nextFile_++],
+            files_[nextFile_++],
             spillConfig()->readBufferSize,
             pool(),
             nullptr,
             spillStats_.get());
-      } else if (nextBatch_ < segment_.batches.size()) {
-        return withOutputType(segment_.batches[nextBatch_++]);
-      } else if (auto segment = bridge_->take(planNodeId())) {
-        segment_ = std::move(*segment);
+      } else if (auto part = bridge_->take(planNodeId())) {
+        if (part->batch != nullptr) {
+          return withOutputType(part->batch);
+        }
+        files_ = std::move(part->files);
         nextFile_ = 0;
-        nextBatch_ = 0;
       } else {
         finished_ = true;
         return nullptr;
@@ -410,7 +437,6 @@ class CteScan : public exec::SourceOperator {
       bridge_ = nullptr;
     }
     file_ = nullptr;
-    segment_ = {};
     SourceOperator::close();
   }
 
@@ -425,10 +451,9 @@ class CteScan : public exec::SourceOperator {
   std::shared_ptr<CteBridge> bridge_;
   bool complete_{false};
   bool finished_{false};
-  // The segment this driver reads, and its next file and batch.
-  CteBridge::Segment segment_;
+  // The files of the spilled part this driver reads, and the next to open.
+  exec::SpillFiles files_;
   size_t nextFile_{0};
-  size_t nextBatch_{0};
   std::unique_ptr<exec::SpillReadFile> file_;
 };
 

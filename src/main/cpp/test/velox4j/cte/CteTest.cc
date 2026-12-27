@@ -68,9 +68,9 @@ TEST_F(CteTest, readsEveryRowOncePerReader) {
 }
 
 TEST_F(CteTest, spillsWhileReading) {
-  // About 250 MB of rows, so 4 segments. The task runs in serial mode, so
-  // after its first output no driver runs, and a reclaim spills the segments
-  // that no reader has taken yet.
+  // About 250 MB of rows, so several spilled parts. The task runs in serial
+  // mode, so after its first output no driver runs, and a reclaim spills the
+  // batches while at least one reader has taken only some of them.
   std::vector<RowVectorPtr> batches;
   for (int32_t i = 0; i < 250; ++i) {
     batches.push_back(makeRowVector({
