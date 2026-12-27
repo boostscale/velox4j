@@ -14,7 +14,6 @@
 
 #include "velox4j/cte/Cte.h"
 #include <gtest/gtest.h>
-#include <filesystem>
 #include <velox/common/base/tests/GTestUtils.h>
 #include <velox/common/memory/MemoryArbitrator.h>
 #include <velox/common/testutil/TempDirectoryPath.h>
@@ -24,6 +23,7 @@
 #include <velox/exec/tests/utils/AssertQueryBuilder.h>
 #include <velox/exec/tests/utils/PlanBuilder.h>
 #include <velox/vector/tests/utils/VectorTestBase.h>
+#include <filesystem>
 #include "velox4j/test/Init.h"
 
 namespace velox4j {

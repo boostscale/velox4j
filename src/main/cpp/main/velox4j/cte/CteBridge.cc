@@ -12,7 +12,6 @@
  * limitations under the License.
  */
 
-
 #include "velox4j/cte/CteBridge.h"
 
 #include <velox/exec/MemoryReclaimer.h>

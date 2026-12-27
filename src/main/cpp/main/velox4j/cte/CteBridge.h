@@ -12,7 +12,6 @@
  * limitations under the License.
  */
 
-
 #pragma once
 
 #include <folly/container/F14Map.h>

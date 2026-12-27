@@ -12,7 +12,6 @@
  * limitations under the License.
  */
 
-
 #include "velox4j/cte/CteSegment.h"
 
 #include <velox/common/file/FileSystems.h>

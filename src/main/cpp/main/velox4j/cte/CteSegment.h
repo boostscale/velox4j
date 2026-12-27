@@ -12,7 +12,6 @@
  * limitations under the License.
  */
 
-
 #pragma once
 
 #include <velox/common/base/SpillConfig.h>
