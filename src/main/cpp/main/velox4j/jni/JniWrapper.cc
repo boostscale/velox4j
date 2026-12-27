@@ -44,10 +44,18 @@ using namespace facebook::velox;
 namespace {
 const char* kClassName = "org/boostscale/velox4j/jni/JniWrapper";
 
+// Parses what Jackson has written, so allows as many nested levels, 1000. folly
+// allows 100 by default, which a plan of about 50 nested nodes exceeds.
+folly::dynamic parseJson(const std::string& json) {
+  folly::json::serialization_opts options;
+  options.recursion_limit = 1000;
+  return folly::parseJson(json, options);
+}
+
 void initialize0(JNIEnv* env, jclass clazz, jstring globalConfJson) {
   JNI_METHOD_START
   spotify::jni::JavaString jGlobalConfJson{env, globalConfJson};
-  auto dynamic = folly::parseJson(jGlobalConfJson.get());
+  auto dynamic = parseJson(jGlobalConfJson.get());
   auto confArray = ConfigArray::create(dynamic);
   initialize(confArray);
   JNI_METHOD_END()
@@ -102,7 +110,7 @@ jlong createEvaluator(JNIEnv* env, jobject javaThis, jstring evalJson) {
   spotify::jni::JavaString jExprJson{env, evalJson};
   auto evaluationSerdePool = session->memoryManager()->getVeloxPool(
       "Evaluation Serde Memory Pool", memory::MemoryPool::Kind::kLeaf);
-  auto exprDynamic = folly::parseJson(jExprJson.get());
+  auto exprDynamic = parseJson(jExprJson.get());
   auto evaluation =
       ISerializable::deserialize<Evaluation>(exprDynamic, evaluationSerdePool);
   auto evaluator =
@@ -135,7 +143,7 @@ jlong createQueryExecutor(JNIEnv* env, jobject javaThis, jstring queryJson) {
   auto querySerdePool = session->memoryManager()->getVeloxPool(
       fmt::format("Query Serde Memory Pool"), memory::MemoryPool::Kind::kLeaf);
   // Keep the pool alive until the task is finished.
-  auto queryDynamic = folly::parseJson(jQueryJson.get());
+  auto queryDynamic = parseJson(jQueryJson.get());
   auto query = ISerializable::deserialize<Query>(queryDynamic, querySerdePool);
   auto exec = std::make_shared<QueryExecutor>(session->memoryManager(), query);
   return sessionOf(env, javaThis)->objectStore()->save(exec);
@@ -218,7 +226,7 @@ void queryTaskAddSplit(
   auto queryTask = ObjectStore::retrieve<QueryTask>(stId);
   spotify::jni::JavaString jPlanNodeId{env, planNodeId};
   spotify::jni::JavaString jConnectorSplitJson{env, connectorSplitJson};
-  auto jConnectorSplitDynamic = folly::parseJson(jConnectorSplitJson.get());
+  auto jConnectorSplitDynamic = parseJson(jConnectorSplitJson.get());
   auto connectorSplit = std::const_pointer_cast<connector::ConnectorSplit>(
       ISerializable::deserialize<connector::ConnectorSplit>(
           jConnectorSplitDynamic));
@@ -257,7 +265,7 @@ jstring aggregateResolveIntermediateType(
   spotify::jni::JavaString jName{env, name};
   spotify::jni::JavaString jArgTypesJson{env, argTypesJson};
   std::vector<TypePtr> argTypes;
-  for (const auto& typeDynamic : folly::parseJson(jArgTypesJson.get())) {
+  for (const auto& typeDynamic : parseJson(jArgTypesJson.get())) {
     argTypes.push_back(ISerializable::deserialize<Type>(typeDynamic));
   }
   const auto intermediateType =
@@ -270,7 +278,7 @@ jstring aggregateResolveIntermediateType(
 jstring variantInferType(JNIEnv* env, jclass clazz, jstring json) {
   JNI_METHOD_START
   spotify::jni::JavaString jJson{env, json};
-  auto dynamic = folly::parseJson(jJson.get());
+  auto dynamic = parseJson(jJson.get());
   auto deserialized = variant::create(dynamic);
   auto type = deserialized.inferType();
   auto serializedDynamic = type->serialize();
@@ -292,7 +300,7 @@ jlong variantAsCpp(JNIEnv* env, jobject javaThis, jstring json) {
   JNI_METHOD_START
   auto session = sessionOf(env, javaThis);
   spotify::jni::JavaString jJson{env, json};
-  auto dynamic = folly::parseJson(jJson.get());
+  auto dynamic = parseJson(jJson.get());
   auto deserialized = variant::create(dynamic);
   return session->objectStore()->save(std::make_shared<variant>(deserialized));
   JNI_METHOD_END(kInvalidObjectHandle)
@@ -309,8 +317,8 @@ jlong variantToVector(
       "BaseVector Memory Pool", memory::MemoryPool::Kind::kLeaf);
   spotify::jni::JavaString jTypeJson{env, typeJson};
   spotify::jni::JavaString jVariantJson{env, variantJson};
-  auto type = Type::create(folly::parseJson(jTypeJson.get()));
-  auto variant = variant::create(folly::parseJson(jVariantJson.get()));
+  auto type = Type::create(parseJson(jTypeJson.get()));
+  auto variant = variant::create(parseJson(jVariantJson.get()));
   auto variantVector =
       facebook::velox::variantToVector(type, variant, vectorPool);
   return session->objectStore()->save(variantVector);
@@ -334,7 +342,7 @@ void typeToArrow(
   JNI_METHOD_START
   auto session = sessionOf(env, javaThis);
   spotify::jni::JavaString jTypeJson{env, typeJson};
-  auto dynamic = folly::parseJson(jTypeJson.get());
+  auto dynamic = parseJson(jTypeJson.get());
   auto type = Type::create(dynamic);
   auto typePool = session->memoryManager()->getVeloxPool(
       "Type Memory Pool", memory::MemoryPool::Kind::kLeaf);
@@ -440,7 +448,7 @@ jlong createEmptyBaseVector(JNIEnv* env, jobject javaThis, jstring typeJson) {
   JNI_METHOD_START
   auto session = sessionOf(env, javaThis);
   spotify::jni::JavaString jTypeJson{env, typeJson};
-  auto dynamic = folly::parseJson(jTypeJson.get());
+  auto dynamic = parseJson(jTypeJson.get());
   auto type = Type::create(dynamic);
   auto vectorPool = session->memoryManager()->getVeloxPool(
       "BaseVector Memory Pool", memory::MemoryPool::Kind::kLeaf);
@@ -709,7 +717,7 @@ jlong createPartitionFunction(
   auto serdePool = session->memoryManager()->getVeloxPool(
       "Partition Function Serde Memory Pool", memory::MemoryPool::Kind::kLeaf);
   spotify::jni::JavaString jSpecJson{env, specJson};
-  auto dynamic = folly::parseJson(jSpecJson.get());
+  auto dynamic = parseJson(jSpecJson.get());
   auto spec = ISerializable::deserialize<core::PartitionFunctionSpec>(
       dynamic, serdePool);
   auto function = std::shared_ptr<core::PartitionFunction>(
@@ -770,7 +778,7 @@ jstring tableWriteTraitsOutputTypeFromColumnStatsSpec(
   JNI_METHOD_START
   auto session = sessionOf(env, javaThis);
   spotify::jni::JavaString jJson{env, columnStatsSpecJson};
-  auto dynamic = folly::parseJson(jJson.get());
+  auto dynamic = parseJson(jJson.get());
   auto serdePool = session->memoryManager()->getVeloxPool(
       "Serde Memory Pool", memory::MemoryPool::Kind::kLeaf);
   auto columnStatSpec = core::ColumnStatsSpec::create(dynamic, serdePool);
@@ -789,7 +797,7 @@ jstring planNodeToString(
     jboolean recursive) {
   JNI_METHOD_START
   spotify::jni::JavaString jJson{env, planNodeJson};
-  auto dynamic = folly::parseJson(jJson.get());
+  auto dynamic = parseJson(jJson.get());
   auto planNode = ISerializable::deserialize<core::PlanNode>(dynamic);
   auto str = planNode->toString(detailed, recursive);
   return env->NewStringUTF(str.data());
@@ -811,7 +819,7 @@ jlong iSerializableAsCpp(JNIEnv* env, jobject javaThis, jstring json) {
   auto serdePool = session->memoryManager()->getVeloxPool(
       "Serde Memory Pool", memory::MemoryPool::Kind::kLeaf);
   spotify::jni::JavaString jJson{env, json};
-  auto dynamic = folly::parseJson(jJson.get());
+  auto dynamic = parseJson(jJson.get());
   auto deserialized = std::const_pointer_cast<ISerializable>(
       ISerializable::deserialize<ISerializable>(dynamic, serdePool));
   return session->objectStore()->save(deserialized);
