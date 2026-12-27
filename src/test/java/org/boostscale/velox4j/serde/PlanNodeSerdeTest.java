@@ -31,6 +31,8 @@ import org.boostscale.velox4j.partition.GatherPartitionFunctionSpec;
 import org.boostscale.velox4j.partition.HashPartitionFunctionSpec;
 import org.boostscale.velox4j.partition.RoundRobinPartitionFunctionSpec;
 import org.boostscale.velox4j.plan.AggregationNode;
+import org.boostscale.velox4j.plan.CteNode;
+import org.boostscale.velox4j.plan.CteScanNode;
 import org.boostscale.velox4j.plan.ExpandNode;
 import org.boostscale.velox4j.plan.FilterNode;
 import org.boostscale.velox4j.plan.HashJoinNode;
@@ -356,6 +358,14 @@ public class PlanNodeSerdeTest {
         SerdeTests.newSampleTableScanNode("id-1", SerdeTests.newSampleOutputType());
     final LimitNode limitNode = new LimitNode("id-2", ImmutableList.of(scan), 5, 3, false);
     SerdeTests.testISerializableRoundTrip(limitNode);
+  }
+
+  @Test
+  public void testCteNode() {
+    final RowType rowType = SerdeTests.newSampleOutputType();
+    final PlanNode definition = SerdeTests.newSampleTableScanNode("id-1", rowType);
+    final CteScanNode scanNode = new CteScanNode("id-2", "id-3", rowType);
+    SerdeTests.testISerializableRoundTrip(new CteNode("id-3", scanNode, definition));
   }
 
   @Test
