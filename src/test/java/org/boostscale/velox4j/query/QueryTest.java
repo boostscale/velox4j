@@ -1177,6 +1177,153 @@ public abstract class QueryTest {
         .run();
   }
 
+  @Test
+  public void testCteReadByBothSidesOfJoin() {
+    // The join's probe waits for its build, and both read the CTE, as TPC-DS Q4 reads year_total.
+    final RowType nationType = NATION_FILE.schema();
+    final TableScanNode scanNode = newSampleTableScanNode("id-1", nationType);
+    final HashJoinNode joinNode =
+        newNationKeyJoinNode(
+            "id-4",
+            new CteScanNode("id-2", "id-5", nationType),
+            new CteScanNode("id-3", "id-5", renamedNationType()));
+    final CteNode cteNode = new CteNode("id-5", joinNode, scanNode);
+    final Query query = new Query(cteNode, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
+    task.addSplit(scanNode.getId(), newSampleSplit(NATION_FILE.file()));
+    task.noMoreSplits(scanNode.getId());
+    ExportIteratorTests.assertIterator(task)
+        .assertNumRowVectors(1)
+        .assertRowVectorToString(
+            0, ResourceTests.readResourceAsString("query-output/tpch-table-scan-nation.tsv"))
+        .run();
+  }
+
+  @Test
+  public void testCteReadByAnotherCte() {
+    // cte2 is nation's regions 3 and up, from cte1, all of nation. The body joins them.
+    final RowType nationType = NATION_FILE.schema();
+    final TableScanNode scanNode = newSampleTableScanNode("id-1", nationType);
+    final FilterNode filterNode =
+        new FilterNode(
+            "id-3",
+            ImmutableList.of(new CteScanNode("id-2", "id-8", nationType)),
+            new CallTypedExpr(
+                new BooleanType(),
+                ImmutableList.of(
+                    FieldAccessTypedExpr.create(new BigIntType(), "n_regionkey"),
+                    ConstantTypedExpr.create(new BigIntType(), new BigIntValue(3L))),
+                "greaterthanorequal"));
+    final HashJoinNode joinNode =
+        newNationKeyJoinNode(
+            "id-6",
+            new CteScanNode("id-4", "id-8", nationType),
+            new CteScanNode("id-5", "id-7", renamedNationType()));
+    final CteNode cte2 = new CteNode("id-7", joinNode, filterNode);
+    final CteNode cte1 = new CteNode("id-8", cte2, scanNode);
+    final Query query = new Query(cte1, queryConfig(), ConnectorConfig.empty());
+    final QueryTask task = session.queryOps().execute(query);
+    task.addSplit(scanNode.getId(), newSampleSplit(NATION_FILE.file()));
+    task.noMoreSplits(scanNode.getId());
+    ExportIteratorTests.assertIterator(task)
+        .assertNumRowVectors(1)
+        .assertRowVectorToString(
+            0, ResourceTests.readResourceAsString("query-output/tpch-filter-1.tsv"))
+        .run();
+  }
+
+  @Test
+  public void testCteShrinkSpills() throws IOException {
+    // The CTE is two copies of the nation table, and frees all memory once it has the first
+    // copy, so the reader reads the first copy from a spill file and the second from memory.
+    final File file = NATION_FILE.file();
+    final TableScanNode sourceScanNode = newSampleTableScanNode("id-1", NATION_FILE.schema());
+    final QueryTask sourceTask =
+        session
+            .queryOps()
+            .execute(new Query(sourceScanNode, queryConfig(), ConnectorConfig.empty()));
+    sourceTask.addSplit(sourceScanNode.getId(), newSampleSplit(file));
+    sourceTask.addSplit(sourceScanNode.getId(), newSampleSplit(file));
+    sourceTask.noMoreSplits(sourceScanNode.getId());
+    final Iterator<RowVector> source = ExportIterators.asJavaIterator(sourceTask);
+    final ImportIterator down =
+        ImportIterators.fromJavaIterator(
+            new Iterator<RowVector>() {
+              private int numReturned = 0;
+
+              @Override
+              public boolean hasNext() {
+                if (numReturned == 1) {
+                  memoryManager.shrink(0);
+                }
+                return source.hasNext();
+              }
+
+              @Override
+              public RowVector next() {
+                numReturned++;
+                return source.next();
+              }
+            });
+    final ExternalStream es = session.externalStreamOps().bind(down);
+    final TableScanNode scanNode =
+        new TableScanNode(
+            "id-1",
+            NATION_FILE.schema(),
+            new ExternalStreamTableHandle("connector-external-stream"),
+            ImmutableList.of());
+    final OrderByNode orderByNode =
+        new OrderByNode(
+            "id-3",
+            ImmutableList.of(new CteScanNode("id-2", "id-4", NATION_FILE.schema())),
+            ImmutableList.of(
+                FieldAccessTypedExpr.create(new BigIntType(), "n_regionkey"),
+                FieldAccessTypedExpr.create(new BigIntType(), "n_nationkey")),
+            ImmutableList.of(new SortOrder(true, false), new SortOrder(false, false)),
+            false);
+    final CteNode cteNode = new CteNode("id-4", orderByNode, scanNode);
+    final Config config =
+        queryConfig(
+            ImmutableMap.of(
+                "spill_enabled",
+                "true",
+                QueryConfig.SPILL_DIRECTORY.key(),
+                spillFolder.newFolder().getPath()));
+    final QueryTask task =
+        session.queryOps().execute(new Query(cteNode, config, ConnectorConfig.empty()));
+    task.addSplit(
+        scanNode.getId(), new ExternalStreamConnectorSplit("connector-external-stream", es.id()));
+    task.noMoreSplits(scanNode.getId());
+    ExportIteratorTests.assertIterator(task)
+        .assertRowVectorsToString(
+            ResourceTests.readResourceAsString("query-output/tpch-local-merge-1.tsv"))
+        .run();
+    Assert.assertTrue(planStats(task.collectStats(), "id-2").get("spilledBytes").asLong() > 0);
+  }
+
+  // Returns nation's types under other names, for the build side of a join of nation with itself.
+  private static RowType renamedNationType() {
+    return new RowType(
+        ImmutableList.of("k", "name", "region", "comment"), NATION_FILE.schema().getChildren());
+  }
+
+  // Returns the inner join of nation rows 'probe' with nation rows 'build' under
+  // renamedNationType(), on the nation key, with the probe's columns.
+  private static HashJoinNode newNationKeyJoinNode(String id, PlanNode probe, PlanNode build) {
+    return new HashJoinNode(
+        id,
+        JoinType.INNER,
+        ImmutableList.of(FieldAccessTypedExpr.create(new BigIntType(), "n_nationkey")),
+        ImmutableList.of(FieldAccessTypedExpr.create(new BigIntType(), "k")),
+        null,
+        probe,
+        build,
+        NATION_FILE.schema(),
+        false,
+        false,
+        false);
+  }
+
   protected static TableWriteNode newSampleTableWriteNode(
       String id, RowType schema, File folder, String fileName, TableScanNode scanNode) {
     final ConnectorInsertTableHandle handle =

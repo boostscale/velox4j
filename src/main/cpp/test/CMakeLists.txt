@@ -46,3 +46,8 @@ add_executable(velox4j_blocking_queue_test
 target_link_libraries(
   velox4j_blocking_queue_test velox4j_test)
 add_test(velox4j_blocking_queue_test velox4j_blocking_queue_test)
+
+add_executable(velox4j_cte_test ${TEST_OBJECT_FILES} velox4j/cte/CteTest.cc)
+target_link_libraries(
+  velox4j_cte_test velox4j_test)
+add_test(velox4j_cte_test velox4j_cte_test)

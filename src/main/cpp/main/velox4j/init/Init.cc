@@ -34,6 +34,7 @@
 #include "velox4j/config/GlobalConfig.h"
 #include "velox4j/connector/Connectors.h"
 #include "velox4j/connector/ExternalStream.h"
+#include "velox4j/cte/Cte.h"
 #include "velox4j/eval/Evaluation.h"
 #include "velox4j/init/Globals.h"
 #include "velox4j/query/Query.h"
@@ -111,8 +112,11 @@ void initForSpark() {
   ExternalStreamConnectorSplit::registerSerDe();
   ExternalStreamTableHandle::registerSerDe();
   core::PlanNode::registerSerDe();
+  CteNode::registerSerDe();
+  CteScanNode::registerSerDe();
   core::ITypedExpr::registerSerDe();
   exec::registerPartitionFunctionSerDe();
+  registerCteOperators();
 }
 
 void initForFlink() {
@@ -165,8 +169,11 @@ void initForFlink() {
   ExternalStreamConnectorSplit::registerSerDe();
   ExternalStreamTableHandle::registerSerDe();
   core::PlanNode::registerSerDe();
+  CteNode::registerSerDe();
+  CteScanNode::registerSerDe();
   core::ITypedExpr::registerSerDe();
   exec::registerPartitionFunctionSerDe();
+  registerCteOperators();
 }
 } // namespace
 
