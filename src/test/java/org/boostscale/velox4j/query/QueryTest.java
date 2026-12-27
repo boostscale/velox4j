@@ -252,14 +252,12 @@ public abstract class QueryTest {
     ExportIteratorTests.collect(queryTask);
     final String stats = queryTask.collectStats();
 
-    final JsonNode scanStats = planStats(stats, "id-1");
-    Assert.assertEquals("TableScan", scanStats.get("operatorType").asText());
+    final JsonNode scanStats = operatorStats(stats, "id-1", "TableScan");
     Assert.assertEquals(numDrivers(), scanStats.get("numDrivers").asInt());
     Assert.assertEquals(1, scanStats.get("numSplits").asInt());
     Assert.assertEquals(25, scanStats.get("inputRows").asInt());
 
-    final JsonNode aggStats = planStats(stats, "id-2");
-    Assert.assertEquals("Aggregation", aggStats.get("operatorType").asText());
+    final JsonNode aggStats = operatorStats(stats, "id-2", "Aggregation");
     Assert.assertEquals(25, aggStats.get("inputRows").asInt());
     Assert.assertEquals(5, aggStats.get("outputRows").asInt());
   }
@@ -275,7 +273,7 @@ public abstract class QueryTest {
     }
     queryTask.noMoreSplits(scanNode.getId());
     ExportIteratorTests.collect(queryTask);
-    final JsonNode scanStats = planStats(queryTask.collectStats(), "id-1");
+    final JsonNode scanStats = operatorStats(queryTask.collectStats(), "id-1", "TableScan");
     Assert.assertEquals(8 * 25, scanStats.get("outputRows").asInt());
     Assert.assertTrue(scanStats.get("customStats").has("preloadedSplits"));
   }
@@ -958,7 +956,8 @@ public abstract class QueryTest {
             ResourceTests.readResourceAsString("query-output/tpch-local-merge-1.tsv"))
         .run();
     Assert.assertTrue(shrunkBytes[0] > 0);
-    Assert.assertTrue(planStats(task.collectStats(), "id-2").get("spilledBytes").asLong() > 0);
+    Assert.assertTrue(
+        operatorStats(task.collectStats(), "id-2", "OrderBy").get("spilledBytes").asLong() > 0);
   }
 
   @Test
@@ -1298,7 +1297,8 @@ public abstract class QueryTest {
         .assertRowVectorsToString(
             ResourceTests.readResourceAsString("query-output/tpch-local-merge-1.tsv"))
         .run();
-    Assert.assertTrue(planStats(task.collectStats(), "id-2").get("spilledBytes").asLong() > 0);
+    Assert.assertTrue(
+        operatorStats(task.collectStats(), "id-4", "Cte").get("spilledBytes").asLong() > 0);
   }
 
   // Returns nation's types under other names, for the build side of a join of nation with itself.
@@ -1439,17 +1439,25 @@ public abstract class QueryTest {
   }
 
   // Returns the statistics of plan node planNodeId in the task statistics JSON.
-  private static JsonNode planStats(String stats, String planNodeId) {
+  // Returns the statistics of one operator of a plan node, which may run as several. With the
+  // stats of a hash join and a scan:
+  //   {"planStats": [
+  //     {"planNodeId": "id-3", "operatorType": "HashBuild", "inputRows": 5, ...},
+  //     {"planNodeId": "id-3", "operatorType": "HashProbe", "inputRows": 25, ...},
+  //     {"planNodeId": "id-1", "operatorType": "TableScan", "inputRows": 25, ...}]}
+  // operatorStats(stats, "id-3", "HashProbe") returns the second.
+  private static JsonNode operatorStats(String stats, String planNodeId, String operatorType) {
     try {
-      for (JsonNode node : new ObjectMapper().readTree(stats).get("planStats")) {
-        if (node.get("planNodeId").asText().equals(planNodeId)) {
-          return node;
+      for (JsonNode operator : new ObjectMapper().readTree(stats).get("planStats")) {
+        if (operator.get("planNodeId").asText().equals(planNodeId)
+            && operator.get("operatorType").asText().equals(operatorType)) {
+          return operator;
         }
       }
     } catch (JsonProcessingException e) {
       throw new RuntimeException(e);
     }
-    throw new AssertionError("No statistics for plan node " + planNodeId);
+    throw new AssertionError("No statistics for " + operatorType + " of plan node " + planNodeId);
   }
 
   protected static String tsvHeader(String tsv) {

@@ -24,6 +24,8 @@ set(VELOX4J_SOURCES
     velox4j/connector/Connectors.cc
     velox4j/connector/ExternalStream.cc
     velox4j/cte/Cte.cc
+    velox4j/cte/CteBridge.cc
+    velox4j/cte/CteSegment.cc
     velox4j/memory/AllocationListener.cc
     velox4j/memory/JavaAllocationListener.cc
     velox4j/memory/MemoryManager.cc
