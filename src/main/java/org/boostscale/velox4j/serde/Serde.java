@@ -39,7 +39,10 @@ public final class Serde {
       PolymorphicDeserializer.Modifier deserializerModifier,
       PolymorphicSerializer.Modifier serializerModifier) {
     final JsonMapper.Builder jsonMapper = JsonMapper.builder();
-    jsonMapper.serializationInclusion(JsonInclude.Include.NON_NULL);
+    // Leaves out null fields, but keeps null values in maps, because those are data: a split's
+    // partitionKeys {day=null} says that day is a partition column whose value is null.
+    jsonMapper.defaultPropertyInclusion(
+        JsonInclude.Value.construct(JsonInclude.Include.NON_NULL, JsonInclude.Include.ALWAYS));
     jsonMapper.enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION);
     jsonMapper.enable(JsonGenerator.Feature.STRICT_DUPLICATE_DETECTION);
     jsonMapper.disable(MapperFeature.AUTO_DETECT_FIELDS);
