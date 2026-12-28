@@ -13,6 +13,9 @@
  */
 package org.boostscale.velox4j.serde;
 
+import java.util.Collections;
+import java.util.Map;
+
 import com.google.common.collect.ImmutableMap;
 import org.junit.Assert;
 import org.junit.BeforeClass;
@@ -82,6 +85,32 @@ public class ConnectorSerdeTest {
   public void testHiveConnectorSplitWithMissingFields() {
     final ConnectorSplit split = SerdeTests.newSampleHiveSplitWithMissingFields();
     SerdeTests.testISerializableRoundTrip(split);
+  }
+
+  @Test
+  public void testHiveConnectorSplitWithNullPartitionValue() {
+    final Map<String, String> partitionKeys = Collections.singletonMap("day", null);
+    final HiveConnectorSplit split =
+        new HiveConnectorSplit(
+            "connector-1",
+            0,
+            true,
+            "path/to/file",
+            FileFormat.PARQUET,
+            0,
+            100,
+            partitionKeys,
+            null,
+            null,
+            ImmutableMap.of(),
+            null,
+            ImmutableMap.of(),
+            ImmutableMap.of(),
+            null,
+            null);
+    final HiveConnectorSplit result =
+        (HiveConnectorSplit) SerdeTests.testISerializableRoundTrip(split).getObj();
+    Assert.assertEquals(partitionKeys, result.getPartitionKeys());
   }
 
   @Test
