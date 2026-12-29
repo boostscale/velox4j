@@ -106,7 +106,7 @@ void initForSpark() {
           {connector::hive::HiveConfig::kMaxCoalescedBytes, "67108864"},
           {connector::hive::HiveConfig::kMaxCoalescedDistance, "512KB"},
           {connector::hive::HiveConfig::kPrefetchRowGroups, "1"},
-          {connector::hive::HiveConfig::kLoadQuantum, "268435456"},
+          {connector::hive::HiveConfig::kLoadQuantum, "8388608"},
           {"hive." + std::string(connector::FileConfig::kFilePreloadThreshold),
            "1048576"}}));
   ExternalStreamConnectorSplit::registerSerDe();
