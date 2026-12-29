@@ -90,14 +90,11 @@ void initForSpark() {
       std::unordered_map<std::string, std::string>{
           {connector::hive::HiveConfig::kFileColumnNamesReadAsLowerCase,
            "false"},
-          {connector::hive::HiveConfig::kPartitionPathAsLowerCaseSession,
-           "false"},
           {"hive.parquet." +
                std::string(parquet::ParquetConfig::kWriterTimestampUnit),
            "6"},
           {connector::hive::HiveConfig::kReadTimestampUnit, "6"},
           {connector::hive::HiveConfig::kMaxPartitionsPerWriters, "10000"},
-          {connector::hive::HiveConfig::kIgnoreMissingFilesSession, "false"},
           {connector::hive::HiveConfig::kReadTimestampPartitionValueAsLocalTime,
            "false"},
           {"hive." + std::string(connector::FileConfig::kUseColumnNames),
@@ -107,8 +104,7 @@ void initForSpark() {
           {connector::hive::HiveConfig::kMaxCoalescedDistance, "512KB"},
           {connector::hive::HiveConfig::kPrefetchRowGroups, "1"},
           {connector::hive::HiveConfig::kLoadQuantum, "8388608"},
-          {"hive." + std::string(connector::FileConfig::kFilePreloadThreshold),
-           "1048576"}}));
+          {connector::hive::HiveConfig::kFilePreloadThreshold, "1048576"}}));
   ExternalStreamConnectorSplit::registerSerDe();
   ExternalStreamTableHandle::registerSerDe();
   core::PlanNode::registerSerDe();
