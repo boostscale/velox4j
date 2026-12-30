@@ -33,16 +33,18 @@ concurrency:
 
 jobs:
   ut-java:
+    # Keep the existing required check names after moving the image registry.
+    name: ut-java (${{ matrix.name }}, ${{ matrix.runner }}, ghcr.io/facebookincubator/velox-dev:${{ matrix.name == 'ubuntu22' && 'ubuntu-22.04' || 'centos9' }}, ${{ matrix.setup-script }})
     strategy:
       matrix:
         include:
           - name: ubuntu22
             runner: ubuntu-24.04
-            image: ghcr.io/facebookincubator/velox-dev:ubuntu-22.04
+            image: ghcr.io/velox-foundation/velox-dev:ubuntu-22.04
             setup-script: setup-ubuntu22.sh
           - name: centos9
             runner: ubuntu-24.04
-            image: ghcr.io/facebookincubator/velox-dev:centos9
+            image: ghcr.io/velox-foundation/velox-dev:centos9
             setup-script: setup-centos9.sh
     runs-on: ${{ matrix.runner }}
     env:
