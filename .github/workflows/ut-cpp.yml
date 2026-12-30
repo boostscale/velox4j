@@ -33,12 +33,14 @@ concurrency:
 
 jobs:
   ut-cpp:
+    permissions:
+      contents: read
     strategy:
       matrix:
         include:
           - name: ubuntu22
             runner: ubuntu-24.04
-            image: ghcr.io/facebookincubator/velox-dev:ubuntu-22.04
+            image: ghcr.io/velox-foundation/velox-dev:ubuntu-22.04
             setup-script: setup-ubuntu22.sh
     runs-on: ${{ matrix.runner }}
     env:

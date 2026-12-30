@@ -150,7 +150,7 @@ which includes all C++ build dependencies. A setup script is provided to install
 additional Java/Maven toolchain:
 
 ```shell
-docker run --init -it -v $(pwd):/velox4j -w /velox4j ghcr.io/facebookincubator/velox-dev:ubuntu-22.04 bash
+docker run --init -it -v $(pwd):/velox4j -w /velox4j ghcr.io/velox-foundation/velox-dev:ubuntu-22.04 bash
 
 # Inside the container:
 bash .github/workflows/scripts/common/setup-ubuntu22.sh
