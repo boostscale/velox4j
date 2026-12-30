@@ -35,6 +35,8 @@ jobs:
   ut-java:
     # Keep the existing required check names after moving the image registry.
     name: ut-java (${{ matrix.name }}, ${{ matrix.runner }}, ghcr.io/facebookincubator/velox-dev:${{ matrix.name == 'ubuntu22' && 'ubuntu-22.04' || 'centos9' }}, ${{ matrix.setup-script }})
+    permissions:
+      contents: read
     strategy:
       matrix:
         include:

@@ -35,6 +35,8 @@ jobs:
   ut-cpp:
     # Keep the existing required check name after moving the image registry.
     name: ut-cpp (${{ matrix.name }}, ${{ matrix.runner }}, ghcr.io/facebookincubator/velox-dev:ubuntu-22.04, ${{ matrix.setup-script }})
+    permissions:
+      contents: read
     strategy:
       matrix:
         include:
