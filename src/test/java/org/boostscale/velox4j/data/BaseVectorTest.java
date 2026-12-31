@@ -102,7 +102,7 @@ public class BaseVectorTest {
   public void testSerializeDeserializeRoundTrip() {
     final RowVector input = BaseVectorTests.newSampleRowVector(session);
     // Serialize using Base64 (existing API)
-    final String serialized = BaseVectors.serializeOne(input);
+    final String serialized = input.serialize();
     final BaseVector deserialized = session.baseVectorOps().deserializeOne(serialized);
     BaseVectorTests.assertEquals(input, deserialized);
   }
@@ -111,7 +111,7 @@ public class BaseVectorTest {
   public void testSerializeDeserializeBufRoundTrip() {
     final RowVector input = BaseVectorTests.newSampleRowVector(session);
     // Serialize using raw binary (new API)
-    final byte[] buf = BaseVectors.serializeOneToBuf(input);
+    final byte[] buf = input.serializeToBuf();
     final BaseVector deserialized = session.baseVectorOps().deserializeOneFromBuf(buf);
     BaseVectorTests.assertEquals(input, deserialized);
   }
@@ -132,10 +132,9 @@ public class BaseVectorTest {
   public void testSerializeBufConsistentWithBase64() {
     // Verify that the binary and Base64 serialization produce equivalent results
     final RowVector input = BaseVectorTests.newSampleRowVector(session);
-    final BaseVector fromBase64 =
-        session.baseVectorOps().deserializeOne(BaseVectors.serializeOne(input));
+    final BaseVector fromBase64 = session.baseVectorOps().deserializeOne(input.serialize());
     final BaseVector fromBuf =
-        session.baseVectorOps().deserializeOneFromBuf(BaseVectors.serializeOneToBuf(input));
+        session.baseVectorOps().deserializeOneFromBuf(input.serializeToBuf());
     BaseVectorTests.assertEquals(fromBase64, fromBuf);
   }
 

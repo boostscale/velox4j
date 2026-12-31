@@ -17,7 +17,6 @@ import org.boostscale.velox4j.aggregate.AggregateFunctions;
 import org.boostscale.velox4j.arrow.Arrow;
 import org.boostscale.velox4j.connector.ExternalStreams;
 import org.boostscale.velox4j.data.BaseVectors;
-import org.boostscale.velox4j.data.RowVectors;
 import org.boostscale.velox4j.data.SelectivityVectors;
 import org.boostscale.velox4j.eval.Evaluations;
 import org.boostscale.velox4j.jni.CppObject;
@@ -32,6 +31,21 @@ import org.boostscale.velox4j.write.TableWriteTraits;
  *
  * <p>Session itself should be closed after use, as it's a CppObject. Once it is closed, all the
  * created C++ objects will be destroyed to avoid memory leakage.
+ *
+ * <p>Where an API is depends on what the caller has:
+ *
+ * <ul>
+ *   <li>Only a session: in the {@code ...Ops()} of this interface, for example {@code
+ *       session.baseVectorOps().createEmpty(type)}. This includes questions about what Velox has
+ *       registered, for example {@code session.aggregateFunctionOps()}, even if the answer doesn't
+ *       depend on the session, because an open session means that Velox is initialized.
+ *   <li>A C++ object: on the object, which knows its session, for example {@code vector.slice(0,
+ *       10)}.
+ *   <li>Java data, such as a {@link org.boostscale.velox4j.variant.Variant} or a list of vectors:
+ *       in the class that {@code ...Ops()} returns, for example {@code
+ *       session.variantOps().toVector(type, variant)}. The method is static if it needs no session,
+ *       for example {@code BaseVectors.serializeAll(vectors)}.
+ * </ul>
  */
 public interface Session extends CppObject {
 
@@ -46,9 +60,6 @@ public interface Session extends CppObject {
 
   /** APIs in relation to {@link org.boostscale.velox4j.data.BaseVector}. */
   BaseVectors baseVectorOps();
-
-  /** APIs in relation to {@link org.boostscale.velox4j.data.RowVector}. */
-  RowVectors rowVectorOps();
 
   /** APIs in relation to {@link org.boostscale.velox4j.data.SelectivityVector}. */
   SelectivityVectors selectivityVectorOps();

@@ -62,12 +62,9 @@ public class RowVectorPartitionTest {
 
     final int numPartitions = 4;
     final List<RowVector> partitions =
-        session
-            .rowVectorOps()
-            .partitionBySpec(
-                input,
-                new HashPartitionFunctionSpec((RowType) input.getType(), ImmutableList.of(0)),
-                numPartitions);
+        input.partitionBySpec(
+            new HashPartitionFunctionSpec((RowType) input.getType(), ImmutableList.of(0)),
+            numPartitions);
     Assert.assertEquals(numPartitions, partitions.size());
 
     int totalRows = 0;
@@ -85,19 +82,13 @@ public class RowVectorPartitionTest {
     final int numPartitions = 4;
 
     final List<RowVector> run1 =
-        session
-            .rowVectorOps()
-            .partitionBySpec(
-                input,
-                new HashPartitionFunctionSpec((RowType) input.getType(), ImmutableList.of(0)),
-                numPartitions);
+        input.partitionBySpec(
+            new HashPartitionFunctionSpec((RowType) input.getType(), ImmutableList.of(0)),
+            numPartitions);
     final List<RowVector> run2 =
-        session
-            .rowVectorOps()
-            .partitionBySpec(
-                input,
-                new HashPartitionFunctionSpec((RowType) input.getType(), ImmutableList.of(0)),
-                numPartitions);
+        input.partitionBySpec(
+            new HashPartitionFunctionSpec((RowType) input.getType(), ImmutableList.of(0)),
+            numPartitions);
 
     for (int i = 0; i < numPartitions; i++) {
       if (run1.get(i) == null) {
@@ -116,17 +107,14 @@ public class RowVectorPartitionTest {
     final int numPartitions = 4;
 
     final List<RowVector> partitions =
-        session
-            .rowVectorOps()
-            .partitionBySpec(
-                input,
-                new HashPartitionFunctionSpec((RowType) input.getType(), ImmutableList.of(0)),
-                numPartitions);
+        input.partitionBySpec(
+            new HashPartitionFunctionSpec((RowType) input.getType(), ImmutableList.of(0)),
+            numPartitions);
 
     int totalRows = 0;
     for (RowVector partition : partitions) {
       if (partition != null) {
-        final byte[] buf = BaseVectors.serializeOneToBuf(partition);
+        final byte[] buf = partition.serializeToBuf();
         final BaseVector deserialized = session.baseVectorOps().deserializeOneFromBuf(buf);
         Assert.assertEquals(partition.getSize(), deserialized.getSize());
         totalRows += deserialized.getSize();
@@ -138,7 +126,7 @@ public class RowVectorPartitionTest {
   @Test
   public void testSerializeOneToBufRoundTrip() {
     final RowVector input = BaseVectorTests.newSampleRowVector(session);
-    final byte[] buf = BaseVectors.serializeOneToBuf(input);
+    final byte[] buf = input.serializeToBuf();
     Assert.assertNotNull(buf);
     Assert.assertTrue(buf.length > 0);
 
@@ -154,12 +142,9 @@ public class RowVectorPartitionTest {
     final int numPartitions = 64;
 
     final List<RowVector> partitions =
-        session
-            .rowVectorOps()
-            .partitionBySpec(
-                input,
-                new HashPartitionFunctionSpec((RowType) input.getType(), ImmutableList.of(0)),
-                numPartitions);
+        input.partitionBySpec(
+            new HashPartitionFunctionSpec((RowType) input.getType(), ImmutableList.of(0)),
+            numPartitions);
     Assert.assertEquals(numPartitions, partitions.size());
 
     int nonNull = 0;

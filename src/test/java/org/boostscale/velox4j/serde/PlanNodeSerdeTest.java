@@ -500,7 +500,8 @@ public class PlanNodeSerdeTest {
     final ColumnStatsSpec columnStatsSpec = SerdeTests.newSampleColumnStatsSpec();
     // The outputType for TableWriteNode must match Velox's computed type, which includes:
     // metadata columns (rows, fragments, commitcontext) followed by column stats columns.
-    final RowType tableWriteOutputType = session.tableWriteTraitsOps().outputType(columnStatsSpec);
+    final RowType tableWriteOutputType =
+        session.tableWriteTraitsOps().outputTypeWithColumnStats(columnStatsSpec);
     final TableWriteNode tableWriteNode =
         new TableWriteNode(
             "id-2",

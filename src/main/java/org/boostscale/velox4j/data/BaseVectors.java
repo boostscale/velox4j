@@ -16,7 +16,6 @@ package org.boostscale.velox4j.data;
 import java.util.List;
 
 import com.google.common.base.Preconditions;
-import com.google.common.collect.ImmutableList;
 
 import org.boostscale.velox4j.jni.JniApi;
 import org.boostscale.velox4j.type.Type;
@@ -32,10 +31,6 @@ public class BaseVectors {
     return jniApi.createEmptyBaseVector(type);
   }
 
-  public static String serializeOne(BaseVector vector) {
-    return JniApi.baseVectorSerialize(ImmutableList.of(vector));
-  }
-
   public BaseVector deserializeOne(String serialized) {
     final List<BaseVector> vectors = jniApi.baseVectorDeserialize(serialized);
     Preconditions.checkState(
@@ -45,11 +40,6 @@ public class BaseVectors {
 
   public static String serializeAll(List<? extends BaseVector> vectors) {
     return JniApi.baseVectorSerialize(vectors);
-  }
-
-  /** Serialize a single vector to raw binary bytes (no Base64). Efficient for network transport. */
-  public static byte[] serializeOneToBuf(BaseVector vector) {
-    return JniApi.baseVectorSerializeToBuf(ImmutableList.of(vector));
   }
 
   /**

@@ -17,7 +17,6 @@ import org.boostscale.velox4j.aggregate.AggregateFunctions;
 import org.boostscale.velox4j.arrow.Arrow;
 import org.boostscale.velox4j.connector.ExternalStreams;
 import org.boostscale.velox4j.data.BaseVectors;
-import org.boostscale.velox4j.data.RowVectors;
 import org.boostscale.velox4j.data.SelectivityVectors;
 import org.boostscale.velox4j.eval.Evaluations;
 import org.boostscale.velox4j.partition.PartitionFunctions;
@@ -62,11 +61,6 @@ public class LocalSession implements Session {
   @Override
   public BaseVectors baseVectorOps() {
     return new BaseVectors(jniApi());
-  }
-
-  @Override
-  public RowVectors rowVectorOps() {
-    return new RowVectors(jniApi());
   }
 
   @Override
