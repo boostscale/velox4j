@@ -17,79 +17,49 @@ name: C++ UT
 
 on:
   workflow_dispatch:
-  pull_request:
-    types: [ opened, reopened, synchronize ]
-    paths:
-      - '**/*'
-  push:
-    branches:
-      - 'main'
-    paths:
-      - '**/*'
-
-concurrency:
-  group: ${{ github.repository }}-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  workflow_call:
 
 jobs:
   ut-cpp:
+    name: ${{ matrix.name }}
     permissions:
       contents: read
     strategy:
       matrix:
         include:
-          - name: ubuntu22
+          - name: ubuntu22-amd64
             runner: ubuntu-24.04
             image: ghcr.io/velox-foundation/velox-dev:ubuntu-22.04
             setup-script: setup-ubuntu22.sh
     runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    defaults:
+      run:
+        shell: bash
     env:
-      CACHE_DIR: .ccache
+      CCACHE_DIR: /tmp/ccache
       CCACHE_MAXSIZE: 3000M
     steps:
       - uses: actions/checkout@v4
       - name: Restore Ccache
         uses: actions/cache/restore@v4
         with:
-          path: '${{ github.workspace }}/${{ env.CACHE_DIR }}'
-          key: ut-cpp-${{ matrix.name }}-ccache-${{github.sha}}
+          path: ${{ env.CCACHE_DIR }}
+          key: ut-cpp-ccache-${{ matrix.name }}-${{ github.sha }}
           restore-keys: |
-            ut-cpp-${{ matrix.name }}-ccache-
-      - name: Start Docker container
-        run: |
-          docker run --init -d --name test-container \
-            -e CCACHE_DIR=/velox4j/${{ env.CACHE_DIR }} \
-            -e CCACHE_MAXSIZE=${{ env.CCACHE_MAXSIZE }} \
-            -v ${{ github.workspace }}:/velox4j \
-            -w /velox4j \
-            ${{ matrix.image }} sleep infinity
+            ut-cpp-ccache-${{ matrix.name }}-
       - name: Run setup script
-        run: |
-          docker exec test-container bash -c '
-            bash .github/workflows/scripts/common/${{ matrix.setup-script }}
-          '
+        run: bash .github/workflows/scripts/common/${{ matrix.setup-script }}
       - name: Build C++ libraries
         run: |
-          docker exec test-container bash -c '
-            set -euo pipefail
-            NUM_THREADS=$(nproc)
-            cmake -DCMAKE_BUILD_TYPE=Release -DVELOX4J_ENABLE_CCACHE=ON -DVELOX4J_BUILD_TESTING=ON -S src/main/cpp -B src/main/cpp/build
-            cmake --build src/main/cpp/build -j "$NUM_THREADS"
-          '
+          cmake -DCMAKE_BUILD_TYPE=Release -DVELOX4J_ENABLE_CCACHE=ON -DVELOX4J_BUILD_TESTING=ON -S src/main/cpp -B src/main/cpp/build
+          cmake --build src/main/cpp/build -j "$(nproc)"
       - name: Run UTs
-        run: |
-          docker exec test-container bash -c '
-            set -euo pipefail
-            cd src/main/cpp/build/test
-            ctest -V
-          '
-      - name: Stop Docker container
-        if: always()
-        run: |
-          docker stop test-container
+        working-directory: src/main/cpp/build/test
+        run: ctest -V
       - name: Save Ccache
         if: always()
         uses: actions/cache/save@v4
         with:
-          path: '${{ github.workspace }}/${{ env.CACHE_DIR }}'
-          key: ut-cpp-${{ matrix.name }}-ccache-${{github.sha}}
+          path: ${{ env.CCACHE_DIR }}
+          key: ut-cpp-ccache-${{ matrix.name }}-${{ github.sha }}
