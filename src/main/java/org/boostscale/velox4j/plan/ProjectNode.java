@@ -19,6 +19,7 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.expression.TypedExpr;
 
@@ -34,9 +35,9 @@ public class ProjectNode extends PlanNode {
       @JsonProperty("names") List<String> names,
       @JsonProperty("projections") List<TypedExpr> projections) {
     super(id);
-    this.sources = sources;
-    this.names = names;
-    this.projections = projections;
+    this.sources = Preconditions.checkNotNull(sources);
+    this.names = Preconditions.checkNotNull(names);
+    this.projections = Preconditions.checkNotNull(projections);
   }
 
   @Override

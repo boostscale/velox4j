@@ -63,6 +63,7 @@ import org.boostscale.velox4j.window.WindowFrame;
 import org.boostscale.velox4j.window.WindowFunction;
 import org.boostscale.velox4j.window.WindowType;
 import org.boostscale.velox4j.write.ColumnStatsSpec;
+import org.boostscale.velox4j.write.TableWriteTraits;
 
 public class PlanNodeSerdeTest {
   private static BytesAllocationListener allocationListener;
@@ -99,8 +100,37 @@ public class PlanNodeSerdeTest {
   }
 
   @Test
-  public void testAggregateStep() {
-    SerdeTests.testJavaBeanRoundTrip(AggregateStep.INTERMEDIATE);
+  public void testAggregateSteps() {
+    for (AggregateStep step : AggregateStep.values()) {
+      SerdeTests.testISerializableRoundTrip(newAggregationNodeWithMissingFields(step));
+    }
+  }
+
+  private static AggregationNode newAggregationNodeWithMissingFields(AggregateStep step) {
+    final Aggregate aggregate =
+        new Aggregate(
+            new CallTypedExpr(
+                new IntegerType(),
+                ImmutableList.of(FieldAccessTypedExpr.create(new IntegerType(), "foo")),
+                "sum"),
+            ImmutableList.of(new IntegerType()),
+            null,
+            ImmutableList.of(),
+            ImmutableList.of(),
+            false);
+    return new AggregationNode(
+        "id-2",
+        step,
+        ImmutableList.of(FieldAccessTypedExpr.create(new IntegerType(), "foo")),
+        ImmutableList.of(),
+        ImmutableList.of("sum"),
+        ImmutableList.of(aggregate),
+        true,
+        false,
+        ImmutableList.of(
+            SerdeTests.newSampleTableScanNode("id-1", SerdeTests.newSampleOutputType())),
+        null,
+        ImmutableList.of());
   }
 
   @Test
@@ -110,8 +140,55 @@ public class PlanNodeSerdeTest {
   }
 
   @Test
-  public void testJoinType() {
-    SerdeTests.testJavaBeanRoundTrip(JoinType.LEFT_SEMI_FILTER);
+  public void testJoinTypes() {
+    for (JoinType joinType : JoinType.values()) {
+      SerdeTests.testISerializableRoundTrip(newHashJoinNodeWithMissingFields(joinType));
+    }
+  }
+
+  private static HashJoinNode newHashJoinNodeWithMissingFields(JoinType joinType) {
+    final PlanNode left =
+        SerdeTests.newSampleTableScanNode("id-1", SerdeTests.newSampleOutputType());
+    final PlanNode right =
+        SerdeTests.newSampleTableScanNode(
+            "id-2", new RowType(ImmutableList.of("bar1"), ImmutableList.of(new IntegerType())));
+    return new HashJoinNode(
+        "id-3",
+        joinType,
+        ImmutableList.of(FieldAccessTypedExpr.create(new IntegerType(), "foo")),
+        ImmutableList.of(FieldAccessTypedExpr.create(new IntegerType(), "bar1")),
+        null,
+        left,
+        right,
+        joinOutputType(joinType),
+        false,
+        true,
+        false);
+  }
+
+  // Returns the columns that Velox requires of a join of `foo` with `bar1`: a semi or anti join
+  // returns only one side, and a semi project join adds whether the row matched.
+  private static RowType joinOutputType(JoinType joinType) {
+    switch (joinType) {
+      case LEFT_SEMI_FILTER:
+      case ANTI:
+        return new RowType(ImmutableList.of("foo"), ImmutableList.of(new IntegerType()));
+      case RIGHT_SEMI_FILTER:
+      case RIGHT_ANTI:
+        return new RowType(ImmutableList.of("bar1"), ImmutableList.of(new IntegerType()));
+      case LEFT_SEMI_PROJECT:
+        return new RowType(
+            ImmutableList.of("foo", "matched"),
+            ImmutableList.of(new IntegerType(), new BooleanType()));
+      case RIGHT_SEMI_PROJECT:
+        return new RowType(
+            ImmutableList.of("bar1", "matched"),
+            ImmutableList.of(new IntegerType(), new BooleanType()));
+      default:
+        return new RowType(
+            ImmutableList.of("foo", "bar1"),
+            ImmutableList.of(new IntegerType(), new IntegerType()));
+    }
   }
 
   @Test
@@ -202,7 +279,7 @@ public class PlanNodeSerdeTest {
                     new IntegerType(), new IntegerType(), new IntegerType(), new IntegerType())),
             false,
             false,
-            false);
+            true);
     SerdeTests.testISerializableRoundTrip(joinNode);
   }
 
@@ -248,7 +325,7 @@ public class PlanNodeSerdeTest {
             ImmutableList.of(scan),
             ImmutableList.of(FieldAccessTypedExpr.create(new IntegerType(), "foo1")),
             ImmutableList.of(new SortOrder(true, false)),
-            false);
+            true);
     SerdeTests.testISerializableRoundTrip(orderByNode);
   }
 
@@ -324,6 +401,24 @@ public class PlanNodeSerdeTest {
   }
 
   @Test
+  public void testRankFunctions() {
+    for (TopNRowNumberNode.RankFunction function : TopNRowNumberNode.RankFunction.values()) {
+      SerdeTests.testISerializableRoundTrip(
+          new TopNRowNumberNode(
+              "id-2",
+              ImmutableList.of(
+                  SerdeTests.newSampleTableScanNode("id-1", SerdeTests.newSampleOutputType())),
+              function,
+              ImmutableList.of(FieldAccessTypedExpr.create(new IntegerType(), "foo")),
+              ImmutableList.of(FieldAccessTypedExpr.create(new IntegerType(), "bar")),
+              ImmutableList.of(new SortOrder(true, false)),
+              null,
+              5,
+              true));
+    }
+  }
+
+  @Test
   public void testExpandNode() {
     final PlanNode scan =
         SerdeTests.newSampleTableScanNode("id-1", SerdeTests.newSampleOutputType());
@@ -364,10 +459,29 @@ public class PlanNodeSerdeTest {
   }
 
   @Test
+  public void testUnnestNodeWithMissingFields() {
+    final PlanNode scan =
+        SerdeTests.newSampleTableScanNode(
+            "id-1",
+            new RowType(
+                ImmutableList.of("bar"), ImmutableList.of(ArrayType.create(new IntegerType()))));
+    SerdeTests.testISerializableRoundTrip(
+        new UnnestNode(
+            "id-2",
+            ImmutableList.of(),
+            ImmutableList.of(
+                FieldAccessTypedExpr.create(ArrayType.create(new IntegerType()), "bar")),
+            ImmutableList.of("element"),
+            null,
+            null,
+            ImmutableList.of(scan)));
+  }
+
+  @Test
   public void testLimitNode() {
     final PlanNode scan =
         SerdeTests.newSampleTableScanNode("id-1", SerdeTests.newSampleOutputType());
-    final LimitNode limitNode = new LimitNode("id-2", ImmutableList.of(scan), 5, 3, false);
+    final LimitNode limitNode = new LimitNode("id-2", ImmutableList.of(scan), 5, 3, true);
     SerdeTests.testISerializableRoundTrip(limitNode);
   }
 
@@ -403,13 +517,55 @@ public class PlanNodeSerdeTest {
   }
 
   @Test
-  public void testWindowType() {
-    SerdeTests.testJavaBeanRoundTrip(WindowType.ROWS);
+  public void testCommitStrategies() {
+    final RowType rowType = SerdeTests.newSampleOutputType();
+    for (CommitStrategy commitStrategy : CommitStrategy.values()) {
+      SerdeTests.testISerializableRoundTrip(
+          new TableWriteNode(
+              "id-2",
+              rowType,
+              rowType.getNames(),
+              null,
+              "connector-1",
+              SerdeTests.newSampleHiveInsertTableHandle(),
+              false,
+              TableWriteTraits.outputType(),
+              commitStrategy,
+              ImmutableList.of(SerdeTests.newSampleTableScanNode("id-1", rowType))));
+    }
   }
 
   @Test
-  public void testBoundType() {
-    SerdeTests.testJavaBeanRoundTrip(BoundType.CURRENT_ROW);
+  public void testWindowFrameTypes() {
+    for (WindowType windowType : WindowType.values()) {
+      for (BoundType boundType : BoundType.values()) {
+        final boolean hasValue =
+            boundType == BoundType.PRECEDING || boundType == BoundType.FOLLOWING;
+        final WindowFrame frame =
+            new WindowFrame(
+                windowType,
+                boundType,
+                hasValue ? FieldAccessTypedExpr.create(new IntegerType(), "foo") : null,
+                boundType,
+                hasValue ? FieldAccessTypedExpr.create(new IntegerType(), "bar") : null);
+        final CallTypedExpr call =
+            new CallTypedExpr(
+                new IntegerType(),
+                ImmutableList.of(FieldAccessTypedExpr.create(new IntegerType(), "foo")),
+                "sum");
+        SerdeTests.testISerializableRoundTrip(
+            new WindowNode(
+                "id-2",
+                ImmutableList.of(),
+                ImmutableList.of(FieldAccessTypedExpr.create(new IntegerType(), "foo")),
+                ImmutableList.of(new SortOrder(true, false)),
+                ImmutableList.of("sum_out"),
+                ImmutableList.of(new WindowFunction(call, frame, false)),
+                false,
+                ImmutableList.of(
+                    SerdeTests.newSampleTableScanNode("id-1", SerdeTests.newSampleOutputType()))));
+      }
+    }
   }
 
   @Test
@@ -461,7 +617,7 @@ public class PlanNodeSerdeTest {
         new LocalPartitionNode(
             "id-2",
             LocalPartitionNode.Type.REPARTITION,
-            false,
+            true,
             new HashPartitionFunctionSpec(inputType, ImmutableList.of(0)),
             ImmutableList.of(scan));
     SerdeTests.testISerializableRoundTrip(node);

@@ -19,6 +19,7 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.expression.CallTypedExpr;
 import org.boostscale.velox4j.expression.FieldAccessTypedExpr;
@@ -41,11 +42,11 @@ public class Aggregate implements Serializable {
       @JsonProperty("sortingKeys") List<FieldAccessTypedExpr> sortingKeys,
       @JsonProperty("sortingOrders") List<SortOrder> sortingOrders,
       @JsonProperty("distinct") boolean distinct) {
-    this.call = call;
-    this.rawInputTypes = rawInputTypes;
-    this.mask = mask;
-    this.sortingKeys = sortingKeys;
-    this.sortingOrders = sortingOrders;
+    this.call = Preconditions.checkNotNull(call);
+    this.rawInputTypes = Preconditions.checkNotNull(rawInputTypes);
+    this.mask = mask; // Nullable.
+    this.sortingKeys = Preconditions.checkNotNull(sortingKeys);
+    this.sortingOrders = Preconditions.checkNotNull(sortingOrders);
     this.distinct = distinct;
   }
 

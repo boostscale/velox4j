@@ -17,6 +17,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.serializable.ISerializable;
 
@@ -32,10 +33,10 @@ public class LocationHandle extends ISerializable {
       @JsonProperty("writePath") String writePath,
       @JsonProperty("tableType") TableType tableType,
       @JsonProperty("targetFileName") String targetFileName) {
-    this.targetPath = targetPath;
-    this.writePath = writePath;
-    this.tableType = tableType;
-    this.targetFileName = targetFileName;
+    this.targetPath = Preconditions.checkNotNull(targetPath);
+    this.writePath = Preconditions.checkNotNull(writePath);
+    this.tableType = Preconditions.checkNotNull(tableType);
+    this.targetFileName = Preconditions.checkNotNull(targetFileName);
   }
 
   @JsonGetter("targetPath")

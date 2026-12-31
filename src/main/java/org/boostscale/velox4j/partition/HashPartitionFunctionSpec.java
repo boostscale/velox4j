@@ -38,8 +38,8 @@ public class HashPartitionFunctionSpec extends PartitionFunctionSpec {
       @JsonProperty("inputType") RowType inputType,
       @JsonProperty("keyChannels") List<Integer> keyChannels,
       @JsonProperty("constants") List<ConstantTypedExpr> constants) {
-    this.inputType = inputType;
-    this.keyChannels = keyChannels;
+    this.inputType = Preconditions.checkNotNull(inputType);
+    this.keyChannels = Preconditions.checkNotNull(keyChannels);
     this.constants = Preconditions.checkNotNull(constants);
   }
 

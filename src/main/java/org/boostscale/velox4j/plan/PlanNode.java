@@ -17,6 +17,7 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.jni.JniApi;
 import org.boostscale.velox4j.serializable.ISerializable;
@@ -25,7 +26,7 @@ public abstract class PlanNode extends ISerializable {
   private final String id;
 
   protected PlanNode(String id) {
-    this.id = id;
+    this.id = Preconditions.checkNotNull(id);
   }
 
   @JsonGetter("id")

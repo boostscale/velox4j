@@ -19,6 +19,7 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 public class LimitNode extends PlanNode {
   private final List<PlanNode> sources;
@@ -34,7 +35,7 @@ public class LimitNode extends PlanNode {
       @JsonProperty("count") long count,
       @JsonProperty("partial") boolean partial) {
     super(id);
-    this.sources = sources;
+    this.sources = Preconditions.checkNotNull(sources);
     this.offset = offset;
     this.count = count;
     this.partial = partial;

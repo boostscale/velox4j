@@ -18,6 +18,7 @@ import java.io.Serializable;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.expression.CallTypedExpr;
 
@@ -31,8 +32,8 @@ public class WindowFunction implements Serializable {
       @JsonProperty("functionCall") CallTypedExpr functionCall,
       @JsonProperty("frame") WindowFrame frame,
       @JsonProperty("ignoreNulls") boolean ignoreNulls) {
-    this.functionCall = functionCall;
-    this.frame = frame;
+    this.functionCall = Preconditions.checkNotNull(functionCall);
+    this.frame = Preconditions.checkNotNull(frame);
     this.ignoreNulls = ignoreNulls;
   }
 

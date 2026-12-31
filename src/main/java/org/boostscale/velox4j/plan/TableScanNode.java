@@ -19,6 +19,7 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.connector.Assignment;
 import org.boostscale.velox4j.connector.ConnectorTableHandle;
@@ -36,9 +37,9 @@ public class TableScanNode extends PlanNode {
       @JsonProperty("tableHandle") ConnectorTableHandle tableHandle,
       @JsonProperty("assignments") List<Assignment> assignments) {
     super(id);
-    this.outputType = outputType;
-    this.tableHandle = tableHandle;
-    this.assignments = assignments;
+    this.outputType = Preconditions.checkNotNull(outputType);
+    this.tableHandle = Preconditions.checkNotNull(tableHandle);
+    this.assignments = Preconditions.checkNotNull(assignments);
   }
 
   @JsonGetter("outputType")

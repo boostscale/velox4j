@@ -16,6 +16,7 @@ package org.boostscale.velox4j.query;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.config.Config;
 import org.boostscale.velox4j.config.ConnectorConfig;
@@ -32,9 +33,9 @@ public class Query extends ISerializable {
       @JsonProperty("plan") PlanNode plan,
       @JsonProperty("queryConfig") Config queryConfig,
       @JsonProperty("connectorConfig") ConnectorConfig connectorConfig) {
-    this.plan = plan;
-    this.queryConfig = queryConfig;
-    this.connectorConfig = connectorConfig;
+    this.plan = Preconditions.checkNotNull(plan);
+    this.queryConfig = Preconditions.checkNotNull(queryConfig);
+    this.connectorConfig = Preconditions.checkNotNull(connectorConfig);
   }
 
   @JsonGetter("plan")

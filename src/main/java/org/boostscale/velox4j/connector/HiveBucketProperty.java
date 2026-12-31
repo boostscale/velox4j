@@ -19,6 +19,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.serializable.ISerializable;
 import org.boostscale.velox4j.type.Type;
@@ -48,11 +49,11 @@ public class HiveBucketProperty extends ISerializable {
       @JsonProperty("bucketedTypes") List<Type> bucketedTypes,
       @JsonProperty("sortedBy") List<HiveSortingColumn> sortedBy,
       @JsonProperty("numUniqueKeyColumns") int numUniqueKeyColumns) {
-    this.kind = kind;
+    this.kind = Preconditions.checkNotNull(kind);
     this.bucketCount = bucketCount;
-    this.bucketedBy = bucketedBy;
-    this.bucketedTypes = bucketedTypes;
-    this.sortedBy = sortedBy;
+    this.bucketedBy = Preconditions.checkNotNull(bucketedBy);
+    this.bucketedTypes = Preconditions.checkNotNull(bucketedTypes);
+    this.sortedBy = Preconditions.checkNotNull(sortedBy);
     this.numUniqueKeyColumns = numUniqueKeyColumns;
   }
 

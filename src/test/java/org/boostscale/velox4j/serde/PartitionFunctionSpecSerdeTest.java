@@ -14,12 +14,20 @@
 package org.boostscale.velox4j.serde;
 
 import com.google.common.collect.ImmutableList;
+import org.apache.arrow.memory.BufferAllocator;
+import org.apache.arrow.memory.RootAllocator;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
+import org.boostscale.velox4j.Velox4j;
+import org.boostscale.velox4j.data.BaseVectorTests;
+import org.boostscale.velox4j.expression.ConstantTypedExpr;
+import org.boostscale.velox4j.memory.AllocationListener;
+import org.boostscale.velox4j.memory.MemoryManager;
 import org.boostscale.velox4j.partition.GatherPartitionFunctionSpec;
 import org.boostscale.velox4j.partition.HashPartitionFunctionSpec;
 import org.boostscale.velox4j.partition.RoundRobinPartitionFunctionSpec;
+import org.boostscale.velox4j.session.Session;
 import org.boostscale.velox4j.test.Velox4jTests;
 import org.boostscale.velox4j.type.IntegerType;
 import org.boostscale.velox4j.type.RowType;
@@ -43,6 +51,22 @@ public class PartitionFunctionSpecSerdeTest {
             ImmutableList.of("foo", "bar"), ImmutableList.of(new IntegerType(), new IntegerType()));
     SerdeTests.testISerializableRoundTrip(
         new HashPartitionFunctionSpec(inputType, ImmutableList.of(0)));
+  }
+
+  @Test
+  public void testHashPartitionFunctionSpecWithConstants() {
+    final RowType inputType =
+        new RowType(ImmutableList.of("foo"), ImmutableList.of(new IntegerType()));
+    try (final BufferAllocator alloc = new RootAllocator();
+        final MemoryManager memoryManager = Velox4j.newMemoryManager(AllocationListener.NOOP);
+        final Session session = Velox4j.newSession(memoryManager)) {
+      // The constant is a vector because Velox returns every constant here as one.
+      final ConstantTypedExpr constant =
+          ConstantTypedExpr.create(BaseVectorTests.newSampleIntVector(session, alloc));
+      SerdeTests.testISerializableRoundTrip(
+          new HashPartitionFunctionSpec(
+              inputType, ImmutableList.of(0), ImmutableList.of(constant)));
+    }
   }
 
   @Test

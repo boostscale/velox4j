@@ -35,6 +35,7 @@ public class FileProperties implements Serializable {
       @JsonProperty("readRangeHint") Long readRangeHint,
       @JsonProperty("extraFileInfo") String extraFileInfo,
       @JsonProperty("fileReadOps") Map<String, String> fileReadOps) {
+    // All nullable.
     this.fileSize = fileSize;
     this.modificationTime = modificationTime;
     this.readRangeHint = readRangeHint;

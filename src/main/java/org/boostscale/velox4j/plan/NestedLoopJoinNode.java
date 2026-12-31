@@ -46,9 +46,9 @@ public class NestedLoopJoinNode extends PlanNode {
       RowType outputType) {
     super(id);
     this.sources = ImmutableList.of(left, right);
-    this.joinType = joinType;
-    this.joinCondition = joinCondition;
-    this.outputType = outputType;
+    this.joinType = Preconditions.checkNotNull(joinType);
+    this.joinCondition = joinCondition; // Nullable.
+    this.outputType = Preconditions.checkNotNull(outputType);
   }
 
   @JsonCreator

@@ -16,6 +16,7 @@ package org.boostscale.velox4j.plan;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonGetter;
+import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
 
 import org.boostscale.velox4j.expression.FieldAccessTypedExpr;
@@ -42,11 +43,11 @@ public abstract class AbstractJoinNode extends PlanNode {
       RowType outputType) {
     super(id);
     this.sources = ImmutableList.of(left, right);
-    this.joinType = joinType;
-    this.leftKeys = leftKeys;
-    this.rightKeys = rightKeys;
-    this.filter = filter;
-    this.outputType = outputType;
+    this.joinType = Preconditions.checkNotNull(joinType);
+    this.leftKeys = Preconditions.checkNotNull(leftKeys);
+    this.rightKeys = Preconditions.checkNotNull(rightKeys);
+    this.filter = filter; // Nullable.
+    this.outputType = Preconditions.checkNotNull(outputType);
   }
 
   @Override

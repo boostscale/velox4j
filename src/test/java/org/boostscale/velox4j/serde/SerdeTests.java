@@ -162,12 +162,20 @@ public final class SerdeTests {
                 new RowType(
                     ImmutableList.of("id", "description"),
                     ImmutableList.of(new BigIntType(), new VarCharType()))));
+    // Names the row's fields differently, so that a mix-up of the two types is noticed.
+    final Type hiveType =
+        ArrayType.create(
+            MapType.create(
+                new VarCharType(),
+                new RowType(
+                    ImmutableList.of("hive_id", "hive_description"),
+                    ImmutableList.of(new BigIntType(), new VarCharType()))));
     final HiveColumnHandle handle =
         new HiveColumnHandle(
             "complex_type",
             ColumnType.REGULAR,
             dataType,
-            dataType,
+            hiveType,
             ImmutableList.of("complex_type[1][\"foo\"].id", "complex_type[2][\"foo\"].id"));
     return handle;
   }
@@ -184,8 +192,8 @@ public final class SerdeTests {
         ImmutableMap.of("key", "value"),
         1,
         new HiveBucketConversion(
-            1,
-            1,
+            8,
+            4,
             ImmutableList.of(
                 new HiveColumnHandle(
                     "t",
@@ -213,8 +221,8 @@ public final class SerdeTests {
         ImmutableMap.of("key", "value"),
         1,
         new HiveBucketConversion(
-            1,
-            1,
+            8,
+            4,
             ImmutableList.of(
                 new HiveColumnHandle(
                     "t",
@@ -282,7 +290,12 @@ public final class SerdeTests {
   public static PlanNode newSampleTableScanNode(String planNodeId, RowType outputType) {
     final ConnectorTableHandle handle = SerdeTests.newSampleHiveTableHandle(outputType);
     final PlanNode scan =
-        new TableScanNode(planNodeId, outputType, handle, Collections.emptyList());
+        new TableScanNode(
+            planNodeId,
+            outputType,
+            handle,
+            ImmutableList.of(
+                new Assignment(outputType.getNames().get(0), newSampleHiveColumnHandle())));
     return scan;
   }
 

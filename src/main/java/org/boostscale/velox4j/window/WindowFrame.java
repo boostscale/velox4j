@@ -18,6 +18,7 @@ import java.io.Serializable;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.expression.TypedExpr;
 
@@ -35,11 +36,11 @@ public class WindowFrame implements Serializable {
       @JsonProperty("startValue") TypedExpr startValue,
       @JsonProperty("endType") BoundType endType,
       @JsonProperty("endValue") TypedExpr endValue) {
-    this.type = type;
-    this.startType = startType;
-    this.startValue = startValue;
-    this.endType = endType;
-    this.endValue = endValue;
+    this.type = Preconditions.checkNotNull(type);
+    this.startType = Preconditions.checkNotNull(startType);
+    this.startValue = startValue; // Nullable.
+    this.endType = Preconditions.checkNotNull(endType);
+    this.endValue = endValue; // Nullable.
   }
 
   @JsonGetter("type")

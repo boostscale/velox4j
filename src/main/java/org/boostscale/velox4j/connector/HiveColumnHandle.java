@@ -18,6 +18,7 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.type.Type;
 
@@ -35,11 +36,11 @@ public class HiveColumnHandle extends ColumnHandle {
       @JsonProperty("dataType") Type dataType,
       @JsonProperty("hiveType") Type hiveType,
       @JsonProperty("requiredSubfields") List<String> requiredSubfields) {
-    this.name = name;
-    this.columnType = columnType;
-    this.dataType = dataType;
-    this.hiveType = hiveType;
-    this.requiredSubfields = requiredSubfields;
+    this.name = Preconditions.checkNotNull(name);
+    this.columnType = Preconditions.checkNotNull(columnType);
+    this.dataType = Preconditions.checkNotNull(dataType);
+    this.hiveType = Preconditions.checkNotNull(hiveType);
+    this.requiredSubfields = Preconditions.checkNotNull(requiredSubfields);
   }
 
   @JsonGetter("hiveColumnHandleName")

@@ -16,13 +16,14 @@ package org.boostscale.velox4j.type;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 public class OpaqueType extends Type {
   private final String opaque;
 
   @JsonCreator
   public OpaqueType(@JsonProperty("opaque") String opaque) {
-    this.opaque = opaque;
+    this.opaque = Preconditions.checkNotNull(opaque);
   }
 
   @JsonGetter("opaque")

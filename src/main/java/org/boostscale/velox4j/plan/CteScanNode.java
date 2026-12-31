@@ -19,6 +19,7 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.type.RowType;
 
@@ -36,8 +37,8 @@ public class CteScanNode extends PlanNode {
       @JsonProperty("cteId") String cteId,
       @JsonProperty("outputType") RowType outputType) {
     super(id);
-    this.cteId = cteId;
-    this.outputType = outputType;
+    this.cteId = Preconditions.checkNotNull(cteId);
+    this.outputType = Preconditions.checkNotNull(outputType);
   }
 
   @JsonGetter("cteId")

@@ -18,6 +18,7 @@ import java.io.Serializable;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.filter.Filter;
 
@@ -28,8 +29,8 @@ public class SubfieldFilter implements Serializable {
   @JsonCreator
   public SubfieldFilter(
       @JsonProperty("subfield") String subfield, @JsonProperty("filter") Filter filter) {
-    this.subfield = subfield;
-    this.filter = filter;
+    this.subfield = Preconditions.checkNotNull(subfield);
+    this.filter = Preconditions.checkNotNull(filter);
   }
 
   @JsonGetter("subfield")

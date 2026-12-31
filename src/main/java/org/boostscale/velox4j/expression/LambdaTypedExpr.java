@@ -37,8 +37,8 @@ public class LambdaTypedExpr extends TypedExpr {
       @JsonProperty("body") TypedExpr body) {
     super(returnType, inputs);
     Preconditions.checkArgument(getInputs().isEmpty(), "LambdaTypedExpr should have no inputs");
-    this.signature = signature;
-    this.body = body;
+    this.signature = Preconditions.checkNotNull(signature);
+    this.body = Preconditions.checkNotNull(body);
     Preconditions.checkArgument(
         returnType instanceof FunctionType, "LambdaTypedExpr returnType should be FunctionType");
   }
