@@ -20,6 +20,7 @@ import java.util.Map;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.expression.TypedExpr;
 import org.boostscale.velox4j.type.RowType;
@@ -40,10 +41,10 @@ public class HiveTableHandle extends ConnectorTableHandle {
       @JsonProperty("dataColumns") RowType dataColumns,
       @JsonProperty("tableParameters") Map<String, String> tableParameters) {
     super(connectorId);
-    this.tableName = tableName;
-    this.subfieldFilters = subfieldFilters;
-    this.remainingFilter = remainingFilter;
-    this.dataColumns = dataColumns;
+    this.tableName = Preconditions.checkNotNull(tableName);
+    this.subfieldFilters = Preconditions.checkNotNull(subfieldFilters);
+    this.remainingFilter = remainingFilter; // Nullable.
+    this.dataColumns = dataColumns; // Nullable.
     // Use of tree map guarantees the key serialization order.
     this.tableParameters =
         tableParameters == null

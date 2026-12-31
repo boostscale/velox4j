@@ -14,6 +14,7 @@
 package org.boostscale.velox4j.connector;
 
 import com.fasterxml.jackson.annotation.JsonGetter;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.serializable.ISerializable;
 
@@ -23,7 +24,7 @@ public abstract class ConnectorSplit extends ISerializable {
   private final boolean cacheable;
 
   protected ConnectorSplit(String connectorId, long splitWeight, boolean cacheable) {
-    this.connectorId = connectorId;
+    this.connectorId = Preconditions.checkNotNull(connectorId);
     this.splitWeight = splitWeight;
     this.cacheable = cacheable;
   }

@@ -50,6 +50,10 @@ public final class Serde {
     jsonMapper.disable(MapperFeature.AUTO_DETECT_GETTERS);
     jsonMapper.disable(MapperFeature.AUTO_DETECT_SETTERS);
     jsonMapper.disable(MapperFeature.AUTO_DETECT_CREATORS);
+    // Values enter an object only through its constructor. Otherwise Jackson writes a property that
+    // the constructor doesn't name straight into the private field, so a misspelled name goes
+    // unnoticed and the constructor's checks don't see the value.
+    jsonMapper.disable(MapperFeature.INFER_PROPERTY_MUTATORS);
     jsonMapper.enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     jsonMapper.disable(DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES);
     jsonMapper.addModule(new SimpleModule().setDeserializerModifier(deserializerModifier));

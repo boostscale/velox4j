@@ -19,6 +19,7 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.expression.TypedExpr;
 
@@ -32,8 +33,8 @@ public class FilterNode extends PlanNode {
       @JsonProperty("sources") List<PlanNode> sources,
       @JsonProperty("filter") TypedExpr filter) {
     super(id);
-    this.sources = sources;
-    this.filter = filter;
+    this.sources = Preconditions.checkNotNull(sources);
+    this.filter = Preconditions.checkNotNull(filter);
   }
 
   @Override

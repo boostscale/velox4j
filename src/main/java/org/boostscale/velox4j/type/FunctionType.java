@@ -19,13 +19,14 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 public class FunctionType extends Type {
   private final List<Type> children;
 
   @JsonCreator
   private FunctionType(@JsonProperty("cTypes") List<Type> children) {
-    this.children = children;
+    this.children = Preconditions.checkNotNull(children);
   }
 
   public static FunctionType create(List<Type> argumentTypes, Type returnType) {

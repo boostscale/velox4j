@@ -20,6 +20,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.expression.FieldAccessTypedExpr;
 import org.boostscale.velox4j.sort.SortOrder;
@@ -70,12 +71,12 @@ public class TopNRowNumberNode extends PlanNode {
       @JsonProperty("limit") int limit,
       @JsonProperty("partial") boolean partial) {
     super(id);
-    this.sources = sources;
-    this.function = function;
-    this.partitionKeys = partitionKeys;
-    this.sortingKeys = sortingKeys;
-    this.sortingOrders = sortingOrders;
-    this.rowNumberColumnName = rowNumberColumnName;
+    this.sources = Preconditions.checkNotNull(sources);
+    this.function = Preconditions.checkNotNull(function);
+    this.partitionKeys = Preconditions.checkNotNull(partitionKeys);
+    this.sortingKeys = Preconditions.checkNotNull(sortingKeys);
+    this.sortingOrders = Preconditions.checkNotNull(sortingOrders);
+    this.rowNumberColumnName = rowNumberColumnName; // Nullable.
     this.limit = limit;
     this.partial = partial;
   }

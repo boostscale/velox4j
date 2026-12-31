@@ -18,6 +18,7 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 public class HiveBucketConversion implements Serializable {
   private final int tableBucketCount;
@@ -31,7 +32,7 @@ public class HiveBucketConversion implements Serializable {
       @JsonProperty("bucketColumnHandles") List<HiveColumnHandle> bucketColumnHandles) {
     this.tableBucketCount = tableBucketCount;
     this.partitionBucketCount = partitionBucketCount;
-    this.bucketColumnHandles = bucketColumnHandles;
+    this.bucketColumnHandles = Preconditions.checkNotNull(bucketColumnHandles);
   }
 
   @JsonProperty("tableBucketCount")

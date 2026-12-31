@@ -17,6 +17,7 @@ import java.util.Collections;
 import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonGetter;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.serializable.ISerializable;
 import org.boostscale.velox4j.type.Type;
@@ -26,7 +27,7 @@ public abstract class TypedExpr extends ISerializable {
   private final List<TypedExpr> inputs;
 
   protected TypedExpr(Type returnType, List<TypedExpr> inputs) {
-    this.returnType = returnType;
+    this.returnType = Preconditions.checkNotNull(returnType);
     this.inputs = inputs == null ? Collections.emptyList() : Collections.unmodifiableList(inputs);
   }
 

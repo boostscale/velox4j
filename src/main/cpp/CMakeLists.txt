@@ -91,6 +91,26 @@ string(APPEND CMAKE_CXX_FLAGS " -fno-semantic-interposition")
 FetchContent_MakeAvailable(velox)
 target_link_options(velox PRIVATE -Wl,-Bsymbolic-functions)
 
+# Workaround for CI: GCC needs about 7 GB for each of these files, so compiling
+# them at once runs out of memory on a 16 GB runner. These options make GCC free
+# memory more often.
+set(VELOX_PRESTO_DIR ${velox_SOURCE_DIR}/velox/functions/prestosql)
+set(VELOX_HEAVY_SOURCES
+    ${VELOX_PRESTO_DIR}/aggregates/MaxByAggregate.cpp
+    ${VELOX_PRESTO_DIR}/aggregates/MinByAggregate.cpp
+    ${VELOX_PRESTO_DIR}/registration/ArrayFunctionsRegistration.cpp)
+foreach(source ${VELOX_HEAVY_SOURCES})
+  # CMake ignores options set on a missing file, so a rename in Velox would
+  # silently drop them.
+  if(NOT EXISTS ${source})
+    message(FATAL_ERROR "${source} doesn't exist. Was it renamed in Velox?")
+  endif()
+endforeach()
+set_source_files_properties(
+  ${VELOX_HEAVY_SOURCES} TARGET_DIRECTORY velox
+  PROPERTIES COMPILE_OPTIONS
+             "--param=ggc-min-expand=10;--param=ggc-min-heapsize=32768")
+
 # Import JniHelpers.
 set(JNI_HELPERS_REPO spotify/JniHelpers)
 set(JNI_HELPERS_REF 956649eb352252ff6c43362d9b9c526f9241e480)

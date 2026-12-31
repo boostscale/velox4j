@@ -64,7 +64,7 @@ public class TableWriteTraitsTest {
   @Test
   public void testOutputTypeWithAggregationNode() {
     final ColumnStatsSpec spec = SerdeTests.newSampleColumnStatsSpec();
-    final RowType type = session.tableWriteTraitsOps().outputType(spec);
+    final RowType type = session.tableWriteTraitsOps().outputTypeWithColumnStats(spec);
     Assert.assertEquals(
         ResourceTests.readResourceAsString(
             "table-write-traits/output-type-with-aggregation-node-1.json"),

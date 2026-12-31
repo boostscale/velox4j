@@ -27,7 +27,6 @@ import org.boostscale.velox4j.config.Config;
 import org.boostscale.velox4j.config.ConnectorConfig;
 import org.boostscale.velox4j.connector.*;
 import org.boostscale.velox4j.data.BaseVector;
-import org.boostscale.velox4j.data.BaseVectors;
 import org.boostscale.velox4j.data.RowVector;
 import org.boostscale.velox4j.expression.FieldAccessTypedExpr;
 import org.boostscale.velox4j.iterator.ExportIterators;
@@ -205,7 +204,7 @@ public class ShuffleJoinTest {
     List<RowVector> regionBatches = scanTable(REGION_FILE);
     List<byte[]> broadcastBuffers = new ArrayList<>();
     for (RowVector batch : regionBatches) {
-      broadcastBuffers.add(BaseVectors.serializeOneToBuf(batch.flattenedVector()));
+      broadcastBuffers.add(batch.flattenedVector().serializeToBuf());
     }
 
     // Step 2: Scan the large table (would be local shards on each data node).
@@ -310,16 +309,13 @@ public class ShuffleJoinTest {
     }
     for (RowVector batch : batches) {
       List<RowVector> partitions =
-          session
-              .rowVectorOps()
-              .partitionBySpec(
-                  batch,
-                  new HashPartitionFunctionSpec(
-                      (RowType) batch.getType(), ImmutableList.of(keyChannel)),
-                  numPartitions);
+          batch.partitionBySpec(
+              new HashPartitionFunctionSpec(
+                  (RowType) batch.getType(), ImmutableList.of(keyChannel)),
+              numPartitions);
       for (int pid = 0; pid < partitions.size(); pid++) {
         if (partitions.get(pid) != null) {
-          result.get(pid).add(BaseVectors.serializeOneToBuf(partitions.get(pid)));
+          result.get(pid).add(partitions.get(pid).serializeToBuf());
         }
       }
     }

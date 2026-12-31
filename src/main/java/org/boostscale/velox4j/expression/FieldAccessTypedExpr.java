@@ -33,7 +33,7 @@ public class FieldAccessTypedExpr extends TypedExpr {
       @JsonProperty("inputs") List<TypedExpr> inputs,
       @JsonProperty("fieldName") String fieldName) {
     super(returnType, inputs);
-    this.fieldName = fieldName;
+    this.fieldName = Preconditions.checkNotNull(fieldName);
     Preconditions.checkArgument(
         getInputs().size() <= 1,
         String.format(

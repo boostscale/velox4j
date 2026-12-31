@@ -21,6 +21,7 @@ import java.util.stream.Collectors;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
 
 import org.boostscale.velox4j.serializable.ISerializable;
@@ -36,7 +37,7 @@ public class ConnectorConfig extends ISerializable {
 
   @JsonCreator
   private ConnectorConfig(@JsonProperty("values") List<ConnectorConfig.Entry> values) {
-    this.values = values;
+    this.values = Preconditions.checkNotNull(values);
   }
 
   public static ConnectorConfig create(Map<String, Config> values) {
@@ -58,8 +59,8 @@ public class ConnectorConfig extends ISerializable {
     @JsonCreator
     public Entry(
         @JsonProperty("connectorId") String connectorId, @JsonProperty("config") Config config) {
-      this.connectorId = connectorId;
-      this.config = config;
+      this.connectorId = Preconditions.checkNotNull(connectorId);
+      this.config = Preconditions.checkNotNull(config);
     }
 
     @JsonGetter("connectorId")

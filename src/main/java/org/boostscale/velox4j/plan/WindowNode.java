@@ -19,6 +19,7 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.expression.FieldAccessTypedExpr;
 import org.boostscale.velox4j.sort.SortOrder;
@@ -45,13 +46,13 @@ public class WindowNode extends PlanNode {
       @JsonProperty("inputsSorted") boolean inputsSorted,
       @JsonProperty("sources") List<PlanNode> sources) {
     super(id);
-    this.partitionKeys = partitionKeys;
-    this.sortingKeys = sortingKeys;
-    this.sortingOrders = sortingOrders;
-    this.windowColumnNames = windowColumnNames;
-    this.windowFunctions = windowFunctions;
+    this.partitionKeys = Preconditions.checkNotNull(partitionKeys);
+    this.sortingKeys = Preconditions.checkNotNull(sortingKeys);
+    this.sortingOrders = Preconditions.checkNotNull(sortingOrders);
+    this.windowColumnNames = Preconditions.checkNotNull(windowColumnNames);
+    this.windowFunctions = Preconditions.checkNotNull(windowFunctions);
     this.inputsSorted = inputsSorted;
-    this.sources = sources;
+    this.sources = Preconditions.checkNotNull(sources);
   }
 
   @Override

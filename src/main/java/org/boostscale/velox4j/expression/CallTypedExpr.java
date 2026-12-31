@@ -18,6 +18,7 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.type.Type;
 
@@ -30,7 +31,7 @@ public class CallTypedExpr extends TypedExpr {
       @JsonProperty("inputs") List<TypedExpr> inputs,
       @JsonProperty("functionName") String functionName) {
     super(returnType, inputs);
-    this.functionName = functionName;
+    this.functionName = Preconditions.checkNotNull(functionName);
   }
 
   @JsonGetter("functionName")

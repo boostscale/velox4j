@@ -57,13 +57,13 @@ public class RowVectorTest {
   public void testPartitionByKeysSinglePartitionKey() {
     final RowVector input = BaseVectorTests.newSampleRowVector(session);
     Assert.assertEquals(3, input.getSize());
-    final List<RowVector> out0 = session.rowVectorOps().partitionByKeys(input, ImmutableList.of(0));
+    final List<RowVector> out0 = input.partitionByKeys(ImmutableList.of(0));
     Assert.assertEquals(3, out0.size());
     Assert.assertEquals(
         ResourceTests.readResourceAsString("vector-output/partition-by-keys-1.txt"),
         BaseVectors.toString(out0));
 
-    final List<RowVector> out1 = session.rowVectorOps().partitionByKeys(input, ImmutableList.of(1));
+    final List<RowVector> out1 = input.partitionByKeys(ImmutableList.of(1));
     Assert.assertEquals(1, out1.size());
     Assert.assertEquals(
         ResourceTests.readResourceAsString("vector-output/partition-by-keys-2.txt"),
@@ -74,8 +74,7 @@ public class RowVectorTest {
   public void testPartitionByKeysMultiplePartitionKeys() {
     final RowVector input = BaseVectorTests.newSampleRowVector(session);
     Assert.assertEquals(3, input.getSize());
-    final List<RowVector> out0 =
-        session.rowVectorOps().partitionByKeys(input, ImmutableList.of(1, 2));
+    final List<RowVector> out0 = input.partitionByKeys(ImmutableList.of(1, 2));
     Assert.assertEquals(3, out0.size());
     Assert.assertEquals(
         ResourceTests.readResourceAsString("vector-output/partition-by-keys-3.txt"),

@@ -58,14 +58,14 @@ public class HiveConnectorSplit extends ConnectorSplit {
     this.start = start;
     this.length = length;
     this.partitionKeys = Preconditions.checkNotNull(partitionKeys);
-    this.tableBucketNumber = tableBucketNumber;
-    this.bucketConversion = bucketConversion;
+    this.tableBucketNumber = tableBucketNumber; // Nullable.
+    this.bucketConversion = bucketConversion; // Nullable.
     this.customSplitInfo = Preconditions.checkNotNull(customSplitInfo);
-    this.extraFileInfo = extraFileInfo;
+    this.extraFileInfo = extraFileInfo; // Nullable.
     this.serdeParameters = Preconditions.checkNotNull(serdeParameters);
     this.infoColumns = Preconditions.checkNotNull(infoColumns);
-    this.properties = properties;
-    this.rowIdProperties = rowIdProperties;
+    this.properties = properties; // Nullable.
+    this.rowIdProperties = rowIdProperties; // Nullable.
   }
 
   @JsonGetter("splitWeight")

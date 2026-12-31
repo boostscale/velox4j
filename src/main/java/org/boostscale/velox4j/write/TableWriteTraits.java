@@ -23,11 +23,13 @@ public class TableWriteTraits {
     this.jniApi = jniApi;
   }
 
+  /** Returns the output type of a table write that collects no column statistics. */
   public static RowType outputType() {
     return JniApi.tableWriteTraitsOutputType();
   }
 
-  public RowType outputType(ColumnStatsSpec columnStatsSpec) {
+  /** Returns the output type of a table write that collects the statistics of columnStatsSpec. */
+  public RowType outputTypeWithColumnStats(ColumnStatsSpec columnStatsSpec) {
     return jniApi.tableWriteTraitsOutputTypeFromColumnStatsSpec(columnStatsSpec);
   }
 }

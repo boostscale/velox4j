@@ -21,18 +21,18 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
 
-import org.boostscale.velox4j.data.BaseVectors;
 import org.boostscale.velox4j.data.RowVector;
+import org.boostscale.velox4j.data.SerializedVectors;
 
 public class ValuesNode extends PlanNode {
-  private final String serializedRowVectors;
+  private final SerializedVectors serializedRowVectors;
   private final boolean parallelizable;
   private final int repeatTimes;
 
   @JsonCreator
   public ValuesNode(
       @JsonProperty("id") String id,
-      @JsonProperty("data") String serializedRowVectors,
+      @JsonProperty("data") SerializedVectors serializedRowVectors,
       @JsonProperty("parallelizable") boolean parallelizable,
       @JsonProperty("repeatTimes") int repeatTimes) {
     super(id);
@@ -43,11 +43,11 @@ public class ValuesNode extends PlanNode {
 
   public static ValuesNode create(
       String id, List<RowVector> vectors, boolean parallelizable, int repeatTimes) {
-    return new ValuesNode(id, BaseVectors.serializeAll(vectors), parallelizable, repeatTimes);
+    return new ValuesNode(id, SerializedVectors.create(vectors), parallelizable, repeatTimes);
   }
 
   @JsonGetter("data")
-  public String getSerializedRowVectors() {
+  public SerializedVectors getSerializedRowVectors() {
     return serializedRowVectors;
   }
 

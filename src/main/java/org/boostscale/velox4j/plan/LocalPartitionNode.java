@@ -20,6 +20,7 @@ import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonValue;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.partition.PartitionFunctionSpec;
 
@@ -66,10 +67,10 @@ public class LocalPartitionNode extends PlanNode {
       @JsonProperty("partitionFunctionSpec") PartitionFunctionSpec partitionFunctionSpec,
       @JsonProperty("sources") List<PlanNode> sources) {
     super(id);
-    this.type = type;
+    this.type = Preconditions.checkNotNull(type);
     this.scaleWriter = scaleWriter;
-    this.partitionFunctionSpec = partitionFunctionSpec;
-    this.sources = sources;
+    this.partitionFunctionSpec = Preconditions.checkNotNull(partitionFunctionSpec);
+    this.sources = Preconditions.checkNotNull(sources);
   }
 
   @Override

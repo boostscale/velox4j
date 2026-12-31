@@ -96,8 +96,7 @@ public class TypedExprSerdeTest {
         ConcatTypedExpr.create(ImmutableList.of("foo", "bar"), ImmutableList.of(input1, input2)));
   }
 
-  // Ignored by https://github.com/velox4j/velox4j/issues/104.
-  @Ignore
+  @Test
   public void testConstantTypedExprWithVector() {
     final BaseVector intVector = BaseVectorTests.newSampleIntVector(session, arrowAlloc);
     final ConstantTypedExpr expr1 = ConstantTypedExpr.create(intVector);

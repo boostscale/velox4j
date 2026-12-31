@@ -16,6 +16,7 @@ package org.boostscale.velox4j.eval;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.config.Config;
 import org.boostscale.velox4j.config.ConnectorConfig;
@@ -32,9 +33,9 @@ public class Evaluation extends ISerializable {
       @JsonProperty("expr") TypedExpr expr,
       @JsonProperty("queryConfig") Config queryConfig,
       @JsonProperty("connectorConfig") ConnectorConfig connectorConfig) {
-    this.expr = expr;
-    this.queryConfig = queryConfig;
-    this.connectorConfig = connectorConfig;
+    this.expr = Preconditions.checkNotNull(expr);
+    this.queryConfig = Preconditions.checkNotNull(queryConfig);
+    this.connectorConfig = Preconditions.checkNotNull(connectorConfig);
   }
 
   @JsonGetter("expr")

@@ -19,6 +19,7 @@ import java.util.Map;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 // TODO: `dwio::common::WriterOptions` has not serde from Velox so not included
 //  in the Java class.
@@ -44,15 +45,15 @@ public class HiveInsertTableHandle extends ConnectorInsertTableHandle {
       @JsonProperty("writeEmptyFile") boolean writeEmptyFile,
       @JsonProperty("fileNameGenerator") FileNameGenerator fileNameGenerator,
       @JsonProperty("storageParameters") Map<String, String> storageParameters) {
-    this.inputColumns = inputColumns;
-    this.locationHandle = locationHandle;
-    this.storageFormat = storageFormat;
-    this.bucketProperty = bucketProperty;
-    this.compressionKind = compressionKind;
-    this.serdeParameters = serdeParameters;
+    this.inputColumns = Preconditions.checkNotNull(inputColumns);
+    this.locationHandle = Preconditions.checkNotNull(locationHandle);
+    this.storageFormat = Preconditions.checkNotNull(storageFormat);
+    this.bucketProperty = bucketProperty; // Nullable.
+    this.compressionKind = compressionKind; // Nullable.
+    this.serdeParameters = Preconditions.checkNotNull(serdeParameters);
     this.writeEmptyFile = writeEmptyFile;
-    this.fileNameGenerator = fileNameGenerator;
-    this.storageParameters = storageParameters;
+    this.fileNameGenerator = Preconditions.checkNotNull(fileNameGenerator);
+    this.storageParameters = Preconditions.checkNotNull(storageParameters);
   }
 
   @JsonGetter("inputColumns")

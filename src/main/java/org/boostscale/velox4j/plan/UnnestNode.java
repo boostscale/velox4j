@@ -56,8 +56,8 @@ public class UnnestNode extends PlanNode {
     this.replicateVariables = Preconditions.checkNotNull(replicateVariables);
     this.unnestVariables = Preconditions.checkNotNull(unnestVariables);
     this.unnestNames = Preconditions.checkNotNull(unnestNames);
-    this.ordinalityName = ordinalityName;
-    this.markerName = markerName;
+    this.ordinalityName = ordinalityName; // Nullable.
+    this.markerName = markerName; // Nullable.
     this.sources = Preconditions.checkNotNull(sources);
   }
 

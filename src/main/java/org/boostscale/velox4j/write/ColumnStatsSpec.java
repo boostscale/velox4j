@@ -19,6 +19,7 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.aggregate.Aggregate;
 import org.boostscale.velox4j.aggregate.AggregateStep;
@@ -36,10 +37,10 @@ public class ColumnStatsSpec implements Serializable {
       @JsonProperty("aggregationStep") AggregateStep aggregationStep,
       @JsonProperty("aggregateNames") List<String> aggregateNames,
       @JsonProperty("aggregates") List<Aggregate> aggregates) {
-    this.groupingKeys = groupingKeys;
-    this.aggregationStep = aggregationStep;
-    this.aggregateNames = aggregateNames;
-    this.aggregates = aggregates;
+    this.groupingKeys = Preconditions.checkNotNull(groupingKeys);
+    this.aggregationStep = Preconditions.checkNotNull(aggregationStep);
+    this.aggregateNames = Preconditions.checkNotNull(aggregateNames);
+    this.aggregates = Preconditions.checkNotNull(aggregates);
   }
 
   @JsonGetter("groupingKeys")

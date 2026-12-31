@@ -16,6 +16,7 @@ package org.boostscale.velox4j.data;
 import java.util.List;
 
 import com.google.common.base.Preconditions;
+import com.google.common.collect.ImmutableList;
 import org.apache.arrow.memory.BufferAllocator;
 import org.apache.arrow.memory.RootAllocator;
 import org.apache.arrow.vector.FieldVector;
@@ -35,7 +36,7 @@ public class BaseVector implements CppObject {
     return new BaseVector(jniApi, id, encoding);
   }
 
-  private final JniApi jniApi;
+  protected final JniApi jniApi;
   private final long id;
   private final VectorEncoding encoding;
 
@@ -82,8 +83,17 @@ public class BaseVector implements CppObject {
     return jniApi.baseVectorWrapPartitions(this, partitions, numPartitions);
   }
 
+  /** Serializes this vector to Base64 text, which {@link BaseVectors#deserializeOne} reads. */
   public String serialize() {
-    return BaseVectors.serializeOne(this);
+    return JniApi.baseVectorSerialize(ImmutableList.of(this));
+  }
+
+  /**
+   * Serializes this vector to raw binary bytes (no Base64), which {@link
+   * BaseVectors#deserializeOneFromBuf} reads. Efficient for network transport.
+   */
+  public byte[] serializeToBuf() {
+    return JniApi.baseVectorSerializeToBuf(ImmutableList.of(this));
   }
 
   protected String toString(BufferAllocator alloc) {

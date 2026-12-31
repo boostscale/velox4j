@@ -18,6 +18,7 @@ import java.io.Serializable;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 public class Assignment implements Serializable {
   private final String assign;
@@ -27,8 +28,8 @@ public class Assignment implements Serializable {
   public Assignment(
       @JsonProperty("assign") String assign,
       @JsonProperty("columnHandle") ColumnHandle columnHandle) {
-    this.assign = assign;
-    this.columnHandle = columnHandle;
+    this.assign = Preconditions.checkNotNull(assign);
+    this.columnHandle = Preconditions.checkNotNull(columnHandle);
   }
 
   @JsonGetter("assign")

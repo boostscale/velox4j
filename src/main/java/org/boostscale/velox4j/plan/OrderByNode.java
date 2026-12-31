@@ -19,6 +19,7 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.expression.FieldAccessTypedExpr;
 import org.boostscale.velox4j.sort.SortOrder;
@@ -37,9 +38,9 @@ public class OrderByNode extends PlanNode {
       @JsonProperty("sortingOrders") List<SortOrder> sortingOrders,
       @JsonProperty("partial") boolean partial) {
     super(id);
-    this.sources = sources;
-    this.sortingKeys = sortingKeys;
-    this.sortingOrders = sortingOrders;
+    this.sources = Preconditions.checkNotNull(sources);
+    this.sortingKeys = Preconditions.checkNotNull(sortingKeys);
+    this.sortingOrders = Preconditions.checkNotNull(sortingOrders);
     this.partial = partial;
   }
 

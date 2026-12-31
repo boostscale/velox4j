@@ -18,6 +18,7 @@ import java.io.Serializable;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 public class InsertTableHandle implements Serializable {
   private final String connectorId;
@@ -28,8 +29,8 @@ public class InsertTableHandle implements Serializable {
       @JsonProperty("connectorId") String connectorId,
       @JsonProperty("connectorInsertTableHandle")
           ConnectorInsertTableHandle connectorInsertTableHandle) {
-    this.connectorId = connectorId;
-    this.connectorInsertTableHandle = connectorInsertTableHandle;
+    this.connectorId = Preconditions.checkNotNull(connectorId);
+    this.connectorInsertTableHandle = Preconditions.checkNotNull(connectorInsertTableHandle);
   }
 
   @JsonGetter("connectorId")

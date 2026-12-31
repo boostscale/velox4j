@@ -16,6 +16,7 @@ package org.boostscale.velox4j.connector;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.serializable.ISerializable;
 import org.boostscale.velox4j.sort.SortOrder;
@@ -28,8 +29,8 @@ public class HiveSortingColumn extends ISerializable {
   public HiveSortingColumn(
       @JsonProperty("columnName") String sortColumn,
       @JsonProperty("sortOrder") SortOrder sortOrder) {
-    this.sortColumn = sortColumn;
-    this.sortOrder = sortOrder;
+    this.sortColumn = Preconditions.checkNotNull(sortColumn);
+    this.sortOrder = Preconditions.checkNotNull(sortOrder);
   }
 
   @JsonGetter("columnName")

@@ -16,17 +16,19 @@ package org.boostscale.velox4j.serde;
 import java.io.*;
 import java.util.Collections;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
+import org.assertj.core.api.Assertions;
+import org.assertj.core.api.recursive.comparison.ComparingFields;
 import org.junit.Assert;
-import org.junit.ComparisonFailure;
 
 import org.boostscale.velox4j.Velox4j;
 import org.boostscale.velox4j.aggregate.Aggregate;
 import org.boostscale.velox4j.aggregate.AggregateStep;
 import org.boostscale.velox4j.connector.*;
+import org.boostscale.velox4j.data.BaseVectorTests;
+import org.boostscale.velox4j.data.SerializedVectors;
 import org.boostscale.velox4j.exception.VeloxException;
 import org.boostscale.velox4j.expression.CallTypedExpr;
 import org.boostscale.velox4j.expression.FieldAccessTypedExpr;
@@ -59,11 +61,25 @@ import org.boostscale.velox4j.window.WindowType;
 import org.boostscale.velox4j.write.ColumnStatsSpec;
 
 public final class SerdeTests {
-  private static void assertJsonEquals(String expected, String actual) {
-    final JsonNode expectedTree = Serde.parseTree(expected);
-    final JsonNode actualTree = Serde.parseTree(actual);
-    if (!actualTree.equals(expectedTree)) {
-      throw new ComparisonFailure("", expected, actual);
+  private static void assertObjectEquals(Object expected, Object actual) {
+    Assertions.assertThat(actual)
+        .usingRecursiveComparison()
+        // The default reads through the getters, which hides a getter that returns the wrong field.
+        .withIntrospectionStrategy(new ComparingFields())
+        // Types such as IntegerType have no fields, so only the class tells them apart.
+        .withStrictTypeChecking()
+        // Velox may write the same vector as different bytes.
+        .withEqualsForType(SerdeTests::vectorsEqual, SerializedVectors.class)
+        .isEqualTo(expected);
+  }
+
+  private static boolean vectorsEqual(SerializedVectors expected, SerializedVectors actual) {
+    try (final MemoryManager memoryManager = Velox4j.newMemoryManager(AllocationListener.NOOP);
+        final LocalSession session = JniApiTests.createLocalSession(memoryManager)) {
+      BaseVectorTests.assertEquals(
+          session.baseVectorOps().deserializeAll(expected.getBase64()),
+          session.baseVectorOps().deserializeAll(actual.getBase64()));
+      return true;
     }
   }
 
@@ -76,20 +92,18 @@ public final class SerdeTests {
       {
         final byte[] serialized = serialize(inObj);
         final ISerializable javaDeserialized = deserialize(serialized);
-        final String javaDeserializedJson = Serde.toPrettyJson(javaDeserialized);
-        assertJsonEquals(inJson, javaDeserializedJson);
+        assertObjectEquals(inObj, javaDeserialized);
       }
 
       {
         final ISerializable javaOutObj = Serde.fromJson(inJson, ISerializable.class);
-        final String javaOutJson = Serde.toPrettyJson(javaOutObj);
-        assertJsonEquals(inJson, javaOutJson);
+        assertObjectEquals(inObj, javaOutObj);
       }
 
       try (final ISerializableCo inObjCo = session.iSerializableOps().asCpp(inObj)) {
         final ISerializable cppOutObj = inObjCo.asJava();
         final String cppOutJson = Serde.toPrettyJson(cppOutObj);
-        assertJsonEquals(inJson, cppOutJson);
+        assertObjectEquals(inObj, cppOutObj);
         return new ObjectAndJson<>(cppOutObj, cppOutJson);
       }
     }
@@ -103,21 +117,19 @@ public final class SerdeTests {
       {
         final byte[] serialized = serialize(inObj);
         final Variant javaDeserialized = deserialize(serialized);
-        final String javaDeserializedJson = Serde.toPrettyJson(javaDeserialized);
-        assertJsonEquals(inJson, javaDeserializedJson);
+        assertObjectEquals(inObj, javaDeserialized);
       }
 
       {
         final Variant javaOutObj = Serde.fromJson(inJson, Variant.class);
-        final String javaOutJson = Serde.toPrettyJson(javaOutObj);
-        assertJsonEquals(inJson, javaOutJson);
+        assertObjectEquals(inObj, javaOutObj);
       }
 
       try (final VariantCo inObjCo = session.variantOps().asCpp(inObj)) {
         final Variant cppOutObj = inObjCo.asJava();
         final String cppOutJson = Serde.toPrettyJson(cppOutObj);
         Assert.assertEquals(inObj, cppOutObj);
-        assertJsonEquals(inJson, cppOutJson);
+        assertObjectEquals(inObj, cppOutObj);
         return new ObjectAndJson<>(cppOutObj, cppOutJson);
       }
     }
@@ -132,14 +144,13 @@ public final class SerdeTests {
     {
       final byte[] serialized = serialize((Serializable) inObj);
       final Object javaDeserialized = deserialize(serialized);
-      final String javaDeserializedJson = Serde.toPrettyJson(javaDeserialized);
-      assertJsonEquals(inJson, javaDeserializedJson);
+      assertObjectEquals(inObj, javaDeserialized);
     }
 
     final Class<?> clazz = inObj.getClass();
     final Object outObj = Serde.fromJson(inJson, clazz);
     final String outJson = Serde.toPrettyJson(outObj);
-    assertJsonEquals(inJson, outJson);
+    assertObjectEquals(inObj, outObj);
     return new ObjectAndJson<>(outObj, outJson);
   }
 
@@ -151,12 +162,20 @@ public final class SerdeTests {
                 new RowType(
                     ImmutableList.of("id", "description"),
                     ImmutableList.of(new BigIntType(), new VarCharType()))));
+    // Names the row's fields differently, so that a mix-up of the two types is noticed.
+    final Type hiveType =
+        ArrayType.create(
+            MapType.create(
+                new VarCharType(),
+                new RowType(
+                    ImmutableList.of("hive_id", "hive_description"),
+                    ImmutableList.of(new BigIntType(), new VarCharType()))));
     final HiveColumnHandle handle =
         new HiveColumnHandle(
             "complex_type",
             ColumnType.REGULAR,
             dataType,
-            dataType,
+            hiveType,
             ImmutableList.of("complex_type[1][\"foo\"].id", "complex_type[2][\"foo\"].id"));
     return handle;
   }
@@ -173,8 +192,8 @@ public final class SerdeTests {
         ImmutableMap.of("key", "value"),
         1,
         new HiveBucketConversion(
-            1,
-            1,
+            8,
+            4,
             ImmutableList.of(
                 new HiveColumnHandle(
                     "t",
@@ -202,8 +221,8 @@ public final class SerdeTests {
         ImmutableMap.of("key", "value"),
         1,
         new HiveBucketConversion(
-            1,
-            1,
+            8,
+            4,
             ImmutableList.of(
                 new HiveColumnHandle(
                     "t",
@@ -271,7 +290,12 @@ public final class SerdeTests {
   public static PlanNode newSampleTableScanNode(String planNodeId, RowType outputType) {
     final ConnectorTableHandle handle = SerdeTests.newSampleHiveTableHandle(outputType);
     final PlanNode scan =
-        new TableScanNode(planNodeId, outputType, handle, Collections.emptyList());
+        new TableScanNode(
+            planNodeId,
+            outputType,
+            handle,
+            ImmutableList.of(
+                new Assignment(outputType.getNames().get(0), newSampleHiveColumnHandle())));
     return scan;
   }
 

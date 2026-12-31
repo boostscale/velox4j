@@ -34,7 +34,7 @@ public class Variants {
     return jniApi.variantToVector(type, variant);
   }
 
-  public Type inferType(Variant variant) {
+  public static Type inferType(Variant variant) {
     return JniApi.variantInferType(variant);
   }
 

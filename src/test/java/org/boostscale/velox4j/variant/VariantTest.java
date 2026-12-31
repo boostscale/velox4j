@@ -61,15 +61,14 @@ public class VariantTest {
   @Test
   public void testPrimitiveInterType() {
     final IntegerValue value = new IntegerValue(-5);
-    TypeTests.assertEquals(new IntegerType(), session.variantOps().inferType(value));
+    TypeTests.assertEquals(new IntegerType(), Variants.inferType(value));
   }
 
   @Test
   public void testArrayInterType() {
     final ArrayValue value =
         new ArrayValue(Arrays.asList(new IntegerValue(10), new IntegerValue(-5)));
-    TypeTests.assertEquals(
-        ArrayType.create(new IntegerType()), session.variantOps().inferType(value));
+    TypeTests.assertEquals(ArrayType.create(new IntegerType()), Variants.inferType(value));
   }
 
   @Test

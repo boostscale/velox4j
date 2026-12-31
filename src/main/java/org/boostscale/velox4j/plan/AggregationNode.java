@@ -19,6 +19,7 @@ import java.util.List;
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.aggregate.Aggregate;
 import org.boostscale.velox4j.aggregate.AggregateStep;
@@ -52,15 +53,15 @@ public class AggregationNode extends PlanNode {
       @JsonProperty("groupId") FieldAccessTypedExpr groupId,
       @JsonProperty("globalGroupingSets") List<Integer> globalGroupingSets) {
     super(id);
-    this.step = step;
-    this.groupingKeys = groupingKeys;
-    this.preGroupedKeys = preGroupedKeys;
-    this.aggregateNames = aggregateNames;
-    this.aggregates = aggregates;
+    this.step = Preconditions.checkNotNull(step);
+    this.groupingKeys = Preconditions.checkNotNull(groupingKeys);
+    this.preGroupedKeys = Preconditions.checkNotNull(preGroupedKeys);
+    this.aggregateNames = Preconditions.checkNotNull(aggregateNames);
+    this.aggregates = Preconditions.checkNotNull(aggregates);
     this.ignoreNullKeys = ignoreNullKeys;
-    this.sources = sources;
-    this.groupId = groupId;
-    this.globalGroupingSets = globalGroupingSets;
+    this.sources = Preconditions.checkNotNull(sources);
+    this.groupId = groupId; // Nullable.
+    this.globalGroupingSets = Preconditions.checkNotNull(globalGroupingSets);
     this.noGroupsSpanBatches = noGroupsSpanBatches;
   }
 
