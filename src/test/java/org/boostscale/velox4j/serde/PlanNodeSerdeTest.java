@@ -114,10 +114,8 @@ public class PlanNodeSerdeTest {
     SerdeTests.testJavaBeanRoundTrip(JoinType.LEFT_SEMI_FILTER);
   }
 
-  // Ignored by https://github.com/velox4j/velox4j/issues/104.
-  @Ignore
+  @Test
   public void testValuesNode() {
-    // The case fails in debug build. Should investigate.
     final PlanNode values =
         ValuesNode.create(
             "id-1", ImmutableList.of(BaseVectorTests.newSampleRowVector(session)), true, 1);

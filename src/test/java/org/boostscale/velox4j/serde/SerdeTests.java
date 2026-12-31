@@ -19,13 +19,16 @@ import java.util.Collections;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
+import org.assertj.core.api.Assertions;
+import org.assertj.core.api.recursive.comparison.ComparingFields;
 import org.junit.Assert;
-import org.junit.ComparisonFailure;
 
 import org.boostscale.velox4j.Velox4j;
 import org.boostscale.velox4j.aggregate.Aggregate;
 import org.boostscale.velox4j.aggregate.AggregateStep;
 import org.boostscale.velox4j.connector.*;
+import org.boostscale.velox4j.data.BaseVectorTests;
+import org.boostscale.velox4j.data.SerializedVectors;
 import org.boostscale.velox4j.exception.VeloxException;
 import org.boostscale.velox4j.expression.CallTypedExpr;
 import org.boostscale.velox4j.expression.FieldAccessTypedExpr;
@@ -59,10 +62,24 @@ import org.boostscale.velox4j.write.ColumnStatsSpec;
 
 public final class SerdeTests {
   private static void assertObjectEquals(Object expected, Object actual) {
-    final String expectedJson = Serde.toPrettyJson(expected);
-    final String actualJson = Serde.toPrettyJson(actual);
-    if (!Serde.parseTree(actualJson).equals(Serde.parseTree(expectedJson))) {
-      throw new ComparisonFailure("", expectedJson, actualJson);
+    Assertions.assertThat(actual)
+        .usingRecursiveComparison()
+        // The default reads through the getters, which hides a getter that returns the wrong field.
+        .withIntrospectionStrategy(new ComparingFields())
+        // Types such as IntegerType have no fields, so only the class tells them apart.
+        .withStrictTypeChecking()
+        // Velox may write the same vector as different bytes.
+        .withEqualsForType(SerdeTests::vectorsEqual, SerializedVectors.class)
+        .isEqualTo(expected);
+  }
+
+  private static boolean vectorsEqual(SerializedVectors expected, SerializedVectors actual) {
+    try (final MemoryManager memoryManager = Velox4j.newMemoryManager(AllocationListener.NOOP);
+        final LocalSession session = JniApiTests.createLocalSession(memoryManager)) {
+      BaseVectorTests.assertEquals(
+          session.baseVectorOps().deserializeAll(expected.getBase64()),
+          session.baseVectorOps().deserializeAll(actual.getBase64()));
+      return true;
     }
   }
 

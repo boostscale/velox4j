@@ -14,7 +14,7 @@
 package org.boostscale.velox4j.serde;
 
 import org.junit.BeforeClass;
-import org.junit.Ignore;
+import org.junit.Test;
 
 import org.boostscale.velox4j.query.Query;
 import org.boostscale.velox4j.test.ResourceTests;
@@ -27,8 +27,7 @@ public class QuerySerdeTest {
     Velox4jTests.ensureInitialized();
   }
 
-  // Ignored by https://github.com/velox4j/velox4j/issues/104.
-  @Ignore
+  @Test
   public void testReadPlanJsonFromFile() {
     final String queryJson = ResourceTests.readResourceAsString("query/example-1.json");
     final Query query = Serde.fromJson(queryJson, Query.class);
