@@ -41,11 +41,11 @@ jobs:
       matrix:
         # pub-snapshot.yml publishes the C++ libraries of the rows that have a libs-artifact.
         include:
-          - name: ubuntu22
+          - name: ubuntu22-amd64
             runner: ubuntu-24.04
             image: ghcr.io/velox-foundation/velox-dev:ubuntu-22.04
             setup-script: setup-ubuntu22.sh
-          - name: centos9
+          - name: centos9-amd64
             libs-artifact: release-libs-linux-amd64
             runner: ubuntu-24.04
             image: ghcr.io/velox-foundation/velox-dev:centos9
@@ -69,9 +69,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ut-java-${{ matrix.name }}-ccache-${{github.sha}}
+          key: ut-java-ccache-${{ matrix.name }}-${{ github.sha }}
           restore-keys: |
-            ut-java-${{ matrix.name }}-ccache-
+            ut-java-ccache-${{ matrix.name }}-
       - name: Run setup script
         run: bash .github/workflows/scripts/common/${{ matrix.setup-script }}
       - name: Check JDK version
@@ -108,7 +108,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ut-java-${{ matrix.name }}-ccache-${{github.sha}}
+          key: ut-java-ccache-${{ matrix.name }}-${{ github.sha }}
 
   # Loads the Jar on a clean system. The images of the job above have the third-party libraries
   # installed, so its UTs pass even if the Jar misses one.
@@ -120,10 +120,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: ubuntu22
+          - name: ubuntu22-amd64
             runner: ubuntu-24.04
             image: eclipse-temurin:11-jre-jammy
-          - name: centos9
+          - name: centos9-amd64
             runner: ubuntu-24.04
             image: eclipse-temurin:11-jre-ubi9-minimal
           - name: centos9-aarch64

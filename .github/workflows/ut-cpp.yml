@@ -38,7 +38,7 @@ jobs:
     strategy:
       matrix:
         include:
-          - name: ubuntu22
+          - name: ubuntu22-amd64
             runner: ubuntu-24.04
             image: ghcr.io/velox-foundation/velox-dev:ubuntu-22.04
             setup-script: setup-ubuntu22.sh
@@ -56,9 +56,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ut-cpp-${{ matrix.name }}-ccache-${{github.sha}}
+          key: ut-cpp-ccache-${{ matrix.name }}-${{ github.sha }}
           restore-keys: |
-            ut-cpp-${{ matrix.name }}-ccache-
+            ut-cpp-ccache-${{ matrix.name }}-
       - name: Run setup script
         run: bash .github/workflows/scripts/common/${{ matrix.setup-script }}
       - name: Build C++ libraries
@@ -73,4 +73,4 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ut-cpp-${{ matrix.name }}-ccache-${{github.sha}}
+          key: ut-cpp-ccache-${{ matrix.name }}-${{ github.sha }}
