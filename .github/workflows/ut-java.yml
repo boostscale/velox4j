@@ -17,6 +17,7 @@ name: Java UT
 
 on:
   workflow_dispatch:
+  workflow_call:
   pull_request:
     types: [ opened, reopened, synchronize ]
     paths:
@@ -36,74 +37,107 @@ jobs:
     permissions:
       contents: read
     strategy:
+      fail-fast: false
       matrix:
+        # pub-snapshot.yml publishes the C++ libraries of the rows that have a libs-artifact.
         include:
           - name: ubuntu22
             runner: ubuntu-24.04
             image: ghcr.io/velox-foundation/velox-dev:ubuntu-22.04
             setup-script: setup-ubuntu22.sh
           - name: centos9
+            libs-artifact: release-libs-linux-amd64
             runner: ubuntu-24.04
             image: ghcr.io/velox-foundation/velox-dev:centos9
             setup-script: setup-centos9.sh
+          - name: centos9-aarch64
+            libs-artifact: release-libs-linux-aarch64
+            runner: ubuntu-24.04-arm
+            image: ghcr.io/velox-foundation/velox-dev:centos9
+            setup-script: setup-centos9.sh
     runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    defaults:
+      run:
+        shell: bash
     env:
-      CACHE_DIR: .ccache
+      CCACHE_DIR: /tmp/ccache
       CCACHE_MAXSIZE: 3000M
     steps:
       - uses: actions/checkout@v4
       - name: Restore Ccache
         uses: actions/cache/restore@v4
         with:
-          path: '${{ github.workspace }}/${{ env.CACHE_DIR }}'
+          path: ${{ env.CCACHE_DIR }}
           key: ut-java-${{ matrix.name }}-ccache-${{github.sha}}
           restore-keys: |
             ut-java-${{ matrix.name }}-ccache-
-      - name: Start Docker container
-        run: |
-          docker run --init -d --name test-container \
-            -e CCACHE_DIR=/velox4j/${{ env.CACHE_DIR }} \
-            -e CCACHE_MAXSIZE=${{ env.CCACHE_MAXSIZE }} \
-            -v ${{ github.workspace }}:/velox4j \
-            -w /velox4j \
-            ${{ matrix.image }} sleep infinity
       - name: Run setup script
-        run: |
-          docker exec test-container bash -c '
-            bash .github/workflows/scripts/common/${{ matrix.setup-script }}
-          '
+        run: bash .github/workflows/scripts/common/${{ matrix.setup-script }}
       - name: Check JDK version
         run: |
-          docker exec test-container bash -c '
-            java -version 2>&1 | grep -q "version \"11\." || { echo "Expected JDK 11"; java -version; exit 1; }
-          '
+          java -version 2>&1 | grep -q "version \"11\." || { echo "Expected JDK 11"; java -version; exit 1; }
       - name: Build C++ libraries
-        run: |
-          docker exec test-container bash -c '
-            ./mvnw clean generate-resources
-          '
+        run: ./mvnw clean generate-resources
       - name: Run UTs
-        run: |
-          docker exec test-container bash -c '
-            ./mvnw clean test -Dskip.cpp.build
-          '
+        run: ./mvnw clean test -Dskip.cpp.build
       - name: Run UTs with other Arrow Java versions
         run: |
           # Users may exclude Velox4J's Arrow Java and depend on their own, so the UTs also run
           # against these versions: the oldest and newest supported, and Spark 4.0's (18.1.0).
-          docker exec test-container bash -c '
-            set -euo pipefail
-            for version in 7.0.0 18.1.0 19.0.0; do
-              ./mvnw clean test -Dskip.cpp.build -Darrow.version="$version"
-            done
-          '
-      - name: Stop Docker container
-        if: always()
-        run: |
-          docker stop test-container
+          for version in 7.0.0 18.1.0 19.0.0; do
+            ./mvnw clean test -Dskip.cpp.build -Darrow.version="$version"
+          done
+      - name: Package the Jar
+        run: ./mvnw clean package -DskipTests -Dskip.cpp.build
+      - name: Upload the Jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: jar-${{ matrix.name }}
+          path: target/velox4j-*-SNAPSHOT.jar
+          retention-days: 1
+      - name: Upload the C++ libraries
+        if: matrix.libs-artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.libs-artifact }}
+          path: target/classes/velox4j-lib
+          retention-days: 1
       - name: Save Ccache
         if: always()
         uses: actions/cache/save@v4
         with:
-          path: '${{ github.workspace }}/${{ env.CACHE_DIR }}'
+          path: ${{ env.CCACHE_DIR }}
           key: ut-java-${{ matrix.name }}-ccache-${{github.sha}}
+
+  # Loads the Jar on a clean system. The images of the job above have the third-party libraries
+  # installed, so its UTs pass even if the Jar misses one.
+  verify-jar:
+    needs: ut-java
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: ubuntu22
+            runner: ubuntu-24.04
+            image: eclipse-temurin:11-jre-jammy
+          - name: centos9
+            runner: ubuntu-24.04
+            image: eclipse-temurin:11-jre-ubi9-minimal
+          - name: centos9-aarch64
+            runner: ubuntu-24.04-arm
+            image: eclipse-temurin:11-jre-ubi9-minimal
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Download the Jar
+        uses: actions/download-artifact@v4
+        with:
+          name: jar-${{ matrix.name }}
+      - name: Check that the Jar loads
+        run: java -cp velox4j-*-SNAPSHOT.jar org.boostscale.velox4j.SanityCheck
