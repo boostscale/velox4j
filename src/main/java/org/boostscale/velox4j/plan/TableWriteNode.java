@@ -42,7 +42,7 @@ public class TableWriteNode extends PlanNode {
       @JsonProperty("id") String id,
       @JsonProperty("columns") RowType columns,
       @JsonProperty("columnNames") List<String> columnNames,
-      @JsonProperty("aggregationNode") ColumnStatsSpec columnStatsSpec,
+      @JsonProperty("columnStatsSpec") ColumnStatsSpec columnStatsSpec,
       @JsonProperty("connectorId") String connectorId,
       @JsonProperty("connectorInsertTableHandle") ConnectorInsertTableHandle insertTableHandle,
       @JsonProperty("hasPartitioningScheme") boolean hasPartitioningScheme,

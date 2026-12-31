@@ -14,10 +14,17 @@
 package org.boostscale.velox4j.filter;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 public class AlwaysTrue extends Filter {
-  @JsonCreator
   public AlwaysTrue() {
-    super(true, "kAlwaysTrue");
+    this(true);
+  }
+
+  @JsonCreator
+  private AlwaysTrue(@JsonProperty("nullAllowed") boolean nullAllowed) {
+    super(nullAllowed);
+    Preconditions.checkArgument(nullAllowed, "AlwaysTrue should allow nulls");
   }
 }

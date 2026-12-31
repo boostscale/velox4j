@@ -14,6 +14,7 @@
 package org.boostscale.velox4j.expression;
 
 import java.util.Collections;
+import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonGetter;
@@ -31,9 +32,11 @@ public class LambdaTypedExpr extends TypedExpr {
   @JsonCreator
   private LambdaTypedExpr(
       @JsonProperty("type") Type returnType,
+      @JsonProperty("inputs") List<TypedExpr> inputs,
       @JsonProperty("signature") Type signature,
       @JsonProperty("body") TypedExpr body) {
-    super(returnType, Collections.emptyList());
+    super(returnType, inputs);
+    Preconditions.checkArgument(getInputs().isEmpty(), "LambdaTypedExpr should have no inputs");
     this.signature = signature;
     this.body = body;
     Preconditions.checkArgument(
@@ -43,7 +46,7 @@ public class LambdaTypedExpr extends TypedExpr {
   public static LambdaTypedExpr create(RowType signature, TypedExpr body) {
     final FunctionType returnType =
         FunctionType.create(signature.getChildren(), body.getReturnType());
-    return new LambdaTypedExpr(returnType, signature, body);
+    return new LambdaTypedExpr(returnType, Collections.emptyList(), signature, body);
   }
 
   @JsonGetter("signature")

@@ -14,15 +14,23 @@
 package org.boostscale.velox4j.expression;
 
 import java.util.Collections;
+import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.google.common.base.Preconditions;
 
 import org.boostscale.velox4j.type.Type;
 
 public class InputTypedExpr extends TypedExpr {
+  public InputTypedExpr(Type returnType) {
+    this(returnType, Collections.emptyList());
+  }
+
   @JsonCreator
-  public InputTypedExpr(@JsonProperty("type") Type returnType) {
-    super(returnType, Collections.emptyList());
+  private InputTypedExpr(
+      @JsonProperty("type") Type returnType, @JsonProperty("inputs") List<TypedExpr> inputs) {
+    super(returnType, inputs);
+    Preconditions.checkArgument(getInputs().isEmpty(), "InputTypedExpr should have no inputs");
   }
 }

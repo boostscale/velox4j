@@ -19,20 +19,13 @@ import org.boostscale.velox4j.serializable.ISerializable;
 
 public abstract class Filter extends ISerializable {
   private final boolean nullAllowed;
-  private final String kind;
 
-  protected Filter(boolean nullAllowed, String kind) {
+  protected Filter(boolean nullAllowed) {
     this.nullAllowed = nullAllowed;
-    this.kind = kind;
   }
 
   @JsonGetter("nullAllowed")
   public boolean isNullAllowed() {
     return nullAllowed;
-  }
-
-  @JsonGetter("kind")
-  public String getKind() {
-    return kind;
   }
 }
