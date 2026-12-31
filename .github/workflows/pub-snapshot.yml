@@ -19,8 +19,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # Not github.workflow, because ut-java.yml's group contains it too and would cancel this run.
-  group: ${{ github.repository }}-publish-${{ github.ref }}
+  group: ${{ github.repository }}-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

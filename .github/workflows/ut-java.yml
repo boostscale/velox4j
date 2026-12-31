@@ -18,22 +18,10 @@ name: Java UT
 on:
   workflow_dispatch:
   workflow_call:
-  pull_request:
-    types: [ opened, reopened, synchronize ]
-    paths:
-      - '**/*'
-  push:
-    branches:
-      - 'main'
-    paths:
-      - '**/*'
-
-concurrency:
-  group: ${{ github.repository }}-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   ut-java:
+    name: ${{ matrix.name }}
     permissions:
       contents: read
     strategy:
@@ -113,6 +101,7 @@ jobs:
   # Loads the Jar on a clean system. The images of the job above have the third-party libraries
   # installed, so its UTs pass even if the Jar misses one.
   verify-jar:
+    name: verify-jar (${{ matrix.name }})
     needs: ut-java
     permissions:
       contents: read

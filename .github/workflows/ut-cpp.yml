@@ -17,22 +17,11 @@ name: C++ UT
 
 on:
   workflow_dispatch:
-  pull_request:
-    types: [ opened, reopened, synchronize ]
-    paths:
-      - '**/*'
-  push:
-    branches:
-      - 'main'
-    paths:
-      - '**/*'
-
-concurrency:
-  group: ${{ github.repository }}-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  workflow_call:
 
 jobs:
   ut-cpp:
+    name: ${{ matrix.name }}
     permissions:
       contents: read
     strategy:
