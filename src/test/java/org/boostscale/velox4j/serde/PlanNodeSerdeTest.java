@@ -358,7 +358,7 @@ public class PlanNodeSerdeTest {
                 FieldAccessTypedExpr.create(ArrayType.create(new IntegerType()), "bar")),
             ImmutableList.of("element"),
             "ordinality",
-            null,
+            "marker",
             ImmutableList.of(scan));
     SerdeTests.testISerializableRoundTrip(unnestNode);
   }
