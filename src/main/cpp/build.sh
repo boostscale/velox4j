@@ -4,7 +4,7 @@ set -e
 set -o pipefail
 set -u
 
-BASE_DIR=$(dirname "$0")
+BASE_DIR=$(cd "$(dirname "$0")" && pwd)
 NUM_THREADS=$(nproc)
 SOURCE_DIR=$BASE_DIR
 BUILD_DIR=$BASE_DIR/build
