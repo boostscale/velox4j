@@ -16,7 +16,6 @@ package org.boostscale.velox4j.serde;
 import java.io.*;
 import java.util.Collections;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.google.common.base.Preconditions;
 import com.google.common.collect.ImmutableList;
 import com.google.common.collect.ImmutableMap;
@@ -59,11 +58,11 @@ import org.boostscale.velox4j.window.WindowType;
 import org.boostscale.velox4j.write.ColumnStatsSpec;
 
 public final class SerdeTests {
-  private static void assertJsonEquals(String expected, String actual) {
-    final JsonNode expectedTree = Serde.parseTree(expected);
-    final JsonNode actualTree = Serde.parseTree(actual);
-    if (!actualTree.equals(expectedTree)) {
-      throw new ComparisonFailure("", expected, actual);
+  private static void assertObjectEquals(Object expected, Object actual) {
+    final String expectedJson = Serde.toPrettyJson(expected);
+    final String actualJson = Serde.toPrettyJson(actual);
+    if (!Serde.parseTree(actualJson).equals(Serde.parseTree(expectedJson))) {
+      throw new ComparisonFailure("", expectedJson, actualJson);
     }
   }
 
@@ -76,20 +75,18 @@ public final class SerdeTests {
       {
         final byte[] serialized = serialize(inObj);
         final ISerializable javaDeserialized = deserialize(serialized);
-        final String javaDeserializedJson = Serde.toPrettyJson(javaDeserialized);
-        assertJsonEquals(inJson, javaDeserializedJson);
+        assertObjectEquals(inObj, javaDeserialized);
       }
 
       {
         final ISerializable javaOutObj = Serde.fromJson(inJson, ISerializable.class);
-        final String javaOutJson = Serde.toPrettyJson(javaOutObj);
-        assertJsonEquals(inJson, javaOutJson);
+        assertObjectEquals(inObj, javaOutObj);
       }
 
       try (final ISerializableCo inObjCo = session.iSerializableOps().asCpp(inObj)) {
         final ISerializable cppOutObj = inObjCo.asJava();
         final String cppOutJson = Serde.toPrettyJson(cppOutObj);
-        assertJsonEquals(inJson, cppOutJson);
+        assertObjectEquals(inObj, cppOutObj);
         return new ObjectAndJson<>(cppOutObj, cppOutJson);
       }
     }
@@ -103,21 +100,19 @@ public final class SerdeTests {
       {
         final byte[] serialized = serialize(inObj);
         final Variant javaDeserialized = deserialize(serialized);
-        final String javaDeserializedJson = Serde.toPrettyJson(javaDeserialized);
-        assertJsonEquals(inJson, javaDeserializedJson);
+        assertObjectEquals(inObj, javaDeserialized);
       }
 
       {
         final Variant javaOutObj = Serde.fromJson(inJson, Variant.class);
-        final String javaOutJson = Serde.toPrettyJson(javaOutObj);
-        assertJsonEquals(inJson, javaOutJson);
+        assertObjectEquals(inObj, javaOutObj);
       }
 
       try (final VariantCo inObjCo = session.variantOps().asCpp(inObj)) {
         final Variant cppOutObj = inObjCo.asJava();
         final String cppOutJson = Serde.toPrettyJson(cppOutObj);
         Assert.assertEquals(inObj, cppOutObj);
-        assertJsonEquals(inJson, cppOutJson);
+        assertObjectEquals(inObj, cppOutObj);
         return new ObjectAndJson<>(cppOutObj, cppOutJson);
       }
     }
@@ -132,14 +127,13 @@ public final class SerdeTests {
     {
       final byte[] serialized = serialize((Serializable) inObj);
       final Object javaDeserialized = deserialize(serialized);
-      final String javaDeserializedJson = Serde.toPrettyJson(javaDeserialized);
-      assertJsonEquals(inJson, javaDeserializedJson);
+      assertObjectEquals(inObj, javaDeserialized);
     }
 
     final Class<?> clazz = inObj.getClass();
     final Object outObj = Serde.fromJson(inJson, clazz);
     final String outJson = Serde.toPrettyJson(outObj);
-    assertJsonEquals(inJson, outJson);
+    assertObjectEquals(inObj, outObj);
     return new ObjectAndJson<>(outObj, outJson);
   }
 
