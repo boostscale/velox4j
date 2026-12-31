@@ -33,16 +33,20 @@ jobs:
             runner: ubuntu-24.04
             image: ghcr.io/velox-foundation/velox-dev:ubuntu-22.04
             setup-script: setup-ubuntu22.sh
+            other-arrow-versions: 7.0.0 18.1.0 19.0.0
           - name: centos9-amd64
             libs-artifact: release-libs-linux-amd64
             runner: ubuntu-24.04
             image: ghcr.io/velox-foundation/velox-dev:centos9
             setup-script: setup-centos9.sh
+            other-arrow-versions: 7.0.0 18.1.0 19.0.0
           - name: centos9-aarch64
             libs-artifact: release-libs-linux-aarch64
             runner: ubuntu-24.04-arm
             image: ghcr.io/velox-foundation/velox-dev:centos9
             setup-script: setup-centos9.sh
+            # Not 7.0.0, because Arrow Java has no C data library for Linux on aarch64 before 14.0.0.
+            other-arrow-versions: 14.0.0 18.1.0 19.0.0
     runs-on: ${{ matrix.runner }}
     container: ${{ matrix.image }}
     defaults:
@@ -73,7 +77,7 @@ jobs:
         run: |
           # Users may exclude Velox4J's Arrow Java and depend on their own, so the UTs also run
           # against these versions: the oldest and newest supported, and Spark 4.0's (18.1.0).
-          for version in 7.0.0 18.1.0 19.0.0; do
+          for version in ${{ matrix.other-arrow-versions }}; do
             ./mvnw clean test -Dskip.cpp.build -Darrow.version="$version"
           done
       - name: Package the Jar
